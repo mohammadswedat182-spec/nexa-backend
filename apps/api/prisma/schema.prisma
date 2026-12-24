@@ -25,6 +25,7 @@ model Project {
   documents   DataDocument[]
   storageObjects StorageObject[]
   members       ProjectMember[]
+  invitations   ProjectInvitation[]
 
   @@index([ownerId, createdAt])
 }
@@ -127,4 +128,21 @@ model AuthToken {
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose, expiresAt])
+}
+
+model ProjectInvitation {
+  id          String      @id @default(cuid())
+  projectId   String
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  email       String
+  role        ProjectRole @default(MEMBER)
+  tokenHash   String      @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([projectId, email, acceptedAt, revokedAt])
+  @@index([expiresAt])
 }
