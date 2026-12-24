@@ -4,10 +4,15 @@ export type NexaOptions = {
   fetch?: typeof fetch;
 };
 
-export type AuthSession = {
+export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; email: string };
+  tokenType: 'Bearer';
+  expiresIn: number;
+};
+
+export type AuthSession = AuthTokens & {
+  user: { id: string; email: string; createdAt?: string };
 };
 
 export type Project = {
@@ -69,9 +74,9 @@ export class NexaClient {
     login: (input: { email: string; password: string }) =>
       this.request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
     refresh: (refreshToken: string) =>
-      this.request<AuthSession>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
+      this.request<AuthTokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
     logout: (refreshToken: string) =>
-      this.request<{ revoked: boolean }>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
+      this.request<{ loggedOut: boolean }>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
     me: () => this.request<{ id: string; email: string }>('/auth/me'),
   };
 
