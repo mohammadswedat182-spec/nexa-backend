@@ -5,8 +5,8 @@ import { Client } from 'minio';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
+import { MAX_STORAGE_FILE_BYTES } from './storage.constants';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const DEFAULT_BUCKET = 'nexa-local';
 
 type UploadedStorageFile = { originalname: string; mimetype: string; size: number; buffer: Buffer };
@@ -41,8 +41,8 @@ export class StorageService {
   async upload(ownerId: string, projectId: string, file?: UploadedStorageFile) {
     await this.assertProject(ownerId, projectId);
     if (!file?.buffer || !Buffer.isBuffer(file.buffer)) throw new BadRequestException('Choose a file to upload');
-    if (file.size < 1 || file.size > MAX_FILE_BYTES || file.buffer.length !== file.size) {
-      throw new BadRequestException('Files must be between 1 byte and 10 MB');
+    if (file.size < 1 || file.size > MAX_STORAGE_FILE_BYTES || file.buffer.length !== file.size) {
+      throw new BadRequestException('Files must be between 1 byte and the configured upload limit');
     }
     const filename = basename(file.originalname.replace(/\\/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 255);
     if (!filename) throw new BadRequestException('Invalid file name');
