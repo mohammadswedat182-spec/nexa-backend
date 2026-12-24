@@ -39,10 +39,20 @@ test('rejects a revoked, expired, or unknown project API key', async () => {
 
 test('accepts an access JWT and attaches its subject', async () => {
   process.env.JWT_ACCESS_SECRET = 'a'.repeat(40);
-  const prisma = { apiKey: { findFirst: async () => null, update: async () => undefined } };
+  const prisma = { apiKey: { findFirst: async () => null, update: async () => undefined }, project: { findFirst: async () => ({ id: 'project-1' }) } };
   const jwt = { verifyAsync: async () => ({ sub: 'user-2', typ: 'access' }) };
   const guard = new ProjectAccessGuard(prisma, jwt);
   const request = { params: { projectId: 'project-1' }, headers: { authorization: 'Bearer access.jwt.token' } };
   assert.equal(await guard.canActivate(contextFor(request)), true);
   assert.deepEqual(request.user, { id: 'user-2' });
+});
+
+
+test('rejects a valid access JWT when the account is not a project member', async () => {
+  process.env.JWT_ACCESS_SECRET = 'a'.repeat(40);
+  const prisma = { apiKey: { findFirst: async () => null, update: async () => undefined }, project: { findFirst: async () => null } };
+  const jwt = { verifyAsync: async () => ({ sub: 'outsider', typ: 'access' }) };
+  const guard = new ProjectAccessGuard(prisma, jwt);
+  const request = { params: { projectId: 'project-1' }, headers: { authorization: 'Bearer access.jwt.token' } };
+  await assert.rejects(() => guard.canActivate(contextFor(request)), UnauthorizedException);
 });
