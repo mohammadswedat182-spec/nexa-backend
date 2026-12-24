@@ -274,6 +274,38 @@ export class ProjectsService {
     };
   }
 
+  async getProjectSubscription(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        plan: true,
+        subscription: {
+          select: {
+            id: true, plan: true, status: true, provider: true,
+            currentPeriodStart: true, currentPeriodEnd: true,
+            cancelAtPeriodEnd: true, canceledAt: true, endedAt: true,
+            createdAt: true, updatedAt: true,
+          },
+        },
+      },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+    return {
+      projectId: project.id,
+      currentPlan: project.plan,
+      billingEnabled: false,
+      subscription: project.subscription ?? {
+        status: 'NOT_CONFIGURED', plan: project.plan, provider: null,
+        currentPeriodStart: null, currentPeriodEnd: null,
+        cancelAtPeriodEnd: false, canceledAt: null, endedAt: null,
+      },
+      canManageBilling: false,
+      notice: 'Subscription lifecycle is read-only until a verified payment provider and webhook integration are configured.',
+    };
+  }
+
   async getUsage(actorId: string, projectId: string) {
     await this.requireManager(actorId, projectId);
     const [project, collections, members, activeApiKeys] = await Promise.all([
