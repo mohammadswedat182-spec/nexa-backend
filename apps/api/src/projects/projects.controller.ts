@@ -77,6 +77,11 @@ export class ProjectsController {
     return this.projects.acceptInvitation(req.user.id, body.token);
   }
 
+  @Get(':id/usage')
+  getUsage(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.getUsage(req.user.id, id);
+  }
+
   @Get(':id/audit-logs')
   listAuditLogs(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.projects.listAuditLogs(req.user.id, id);
