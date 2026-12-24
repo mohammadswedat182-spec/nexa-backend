@@ -44,3 +44,7 @@ button:disabled{opacity:.6;cursor:wait}.text-button{border:0;background:transpar
 .document-row pre{margin:0;padding:12px;border-radius:8px;background:#0a1220;color:#c9d6f3;font:11px/1.6 ui-monospace,monospace;direction:ltr;text-align:left;overflow:auto;max-height:230px}
 .document-row .revoke-button{justify-self:start}.database-note{font-size:10px;color:#7f8daa;line-height:1.7;margin:15px 0 0}
 @media(max-width:700px){.database-panel{padding:13px}.database-head{flex-direction:column}.database-toolbar{align-items:stretch;flex-direction:column}.document-meta{align-items:flex-start;flex-direction:column}}
+
+
+.document-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.document-actions>button{cursor:pointer}
