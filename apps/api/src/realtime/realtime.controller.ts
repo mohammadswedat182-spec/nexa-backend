@@ -1,14 +1,14 @@
 import { Controller, Get, MessageEvent, NotFoundException, Param, Req, Sse, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { Observable } from 'rxjs';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ProjectAccessGuard } from '../auth/project-access.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from './realtime.service';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
 
 @Controller('projects/:projectId/realtime')
-@UseGuards(JwtAuthGuard)
+@UseGuards(ProjectAccessGuard)
 export class RealtimeController {
   constructor(
     private readonly prisma: PrismaService,
