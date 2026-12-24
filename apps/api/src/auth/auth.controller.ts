@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto, RefreshDto, RegisterDto } from './auth.dto';
@@ -26,6 +26,18 @@ export class AuthController {
   @Post('logout')
   logout(@Body() body: RefreshDto) {
     return this.auth.logout(body.refreshToken);
+  }
+
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  sessions(@Req() request: Request & { user: { id: string } }) {
+    return this.auth.listSessions(request.user.id);
+  }
+
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard)
+  revokeSession(@Req() request: Request & { user: { id: string } }, @Param('sessionId') sessionId: string) {
+    return this.auth.revokeSession(request.user.id, sessionId);
   }
 
   @Get('me')
