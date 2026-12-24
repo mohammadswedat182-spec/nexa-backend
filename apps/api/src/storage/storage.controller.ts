@@ -6,6 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StorageService } from './storage.service';
+import { MAX_STORAGE_FILE_BYTES } from './storage.constants';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
 type UploadedStorageFile = { originalname: string; mimetype: string; size: number; buffer: Buffer };
@@ -21,7 +22,7 @@ export class StorageController {
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_STORAGE_FILE_BYTES, files: 1 } }))
   upload(
     @Req() req: AuthenticatedRequest,
     @Param('projectId') projectId: string,
