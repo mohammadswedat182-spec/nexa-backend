@@ -100,7 +100,7 @@ const projectId = projects[0].id;
 const docs = await nexa.database.list(projectId, 'profiles');
 ```
 
-The SDK provides auth, projects, database documents, storage uploads/downloads, and an authenticated SSE async event stream. Store tokens securely in the host application; the SDK does not persist credentials automatically. For browser applications, prefer a server-side session or secure HttpOnly cookies rather than localStorage. Do not expose project secrets or administrative credentials in client bundles.
+The SDK provides auth, projects, database documents, storage uploads/downloads, and an authenticated SSE async event stream. Project-scoped API keys can be supplied as the bearer token for database, storage and realtime client operations; the dashboard still requires a user access token. Store tokens securely in the host application; the SDK does not persist credentials automatically. For browser applications, prefer a server-side session or secure HttpOnly cookies rather than localStorage. Do not expose project secrets or administrative credentials in client bundles.
 
 ## API request limits
 
