@@ -69,14 +69,26 @@ export class NexaClient {
   private accessToken: string | undefined;
 
   readonly auth = {
-    register: (input: { email: string; password: string }) =>
-      this.request<AuthSession>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
-    login: (input: { email: string; password: string }) =>
-      this.request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
-    refresh: (refreshToken: string) =>
-      this.request<AuthTokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
-    logout: (refreshToken: string) =>
-      this.request<{ loggedOut: boolean }>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
+    register: async (input: { email: string; password: string }) => {
+      const session = await this.request<AuthSession>('/auth/register', { method: 'POST', body: JSON.stringify(input) });
+      this.setAccessToken(session.accessToken);
+      return session;
+    },
+    login: async (input: { email: string; password: string }) => {
+      const session = await this.request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) });
+      this.setAccessToken(session.accessToken);
+      return session;
+    },
+    refresh: async (refreshToken: string) => {
+      const tokens = await this.request<AuthTokens>('/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) });
+      this.setAccessToken(tokens.accessToken);
+      return tokens;
+    },
+    logout: async (refreshToken: string) => {
+      const result = await this.request<{ loggedOut: boolean }>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) });
+      this.setAccessToken(undefined);
+      return result;
+    },
     me: () => this.request<{ id: string; email: string }>('/auth/me'),
   };
 
