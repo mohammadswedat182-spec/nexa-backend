@@ -17,10 +17,10 @@ async function request(path: string, init?: RequestInit) {
 export default function DatabasePanel({ projectId }: { projectId: string }) {
   const [collection, setCollection] = useState('notes');
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
-  const [json, setJson] = useState('{
+  const [json, setJson] = useState(`{
   "title": "مستند جديد",
   "active": true
-}');
+}`);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
