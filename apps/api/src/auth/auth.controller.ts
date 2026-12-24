@@ -1,0 +1,36 @@
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+import { AuthService } from './auth.service';
+import { LoginDto, RefreshDto, RegisterDto } from './auth.dto';
+import { JwtAuthGuard } from './jwt-auth.guard';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Post('register')
+  register(@Body() body: RegisterDto) {
+    return this.auth.register(body.email, body.password);
+  }
+
+  @Post('login')
+  login(@Body() body: LoginDto) {
+    return this.auth.login(body.email, body.password);
+  }
+
+  @Post('refresh')
+  refresh(@Body() body: RefreshDto) {
+    return this.auth.refresh(body.refreshToken);
+  }
+
+  @Post('logout')
+  logout(@Body() body: RefreshDto) {
+    return this.auth.logout(body.refreshToken);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@Req() request: Request & { user: { id: string } }) {
+    return this.auth.me(request.user.id);
+  }
+}
