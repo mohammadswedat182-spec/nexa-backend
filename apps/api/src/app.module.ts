@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import Redis from 'ioredis';
 import { AuthModule } from './auth/auth.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { HealthController } from './health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -26,6 +27,7 @@ import { RedisThrottlerStorage } from './throttling/redis-throttler.storage';
     }),
     PrismaModule,
     AuthModule,
+    AssistantModule,
     ProjectsModule,
     DatabaseModule,
     StorageModule,
