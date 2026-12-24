@@ -23,6 +23,7 @@ export default function DatabasePanel({ projectId }: { projectId: string }) {
 }`);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -51,10 +52,18 @@ export default function DatabasePanel({ projectId }: { projectId: string }) {
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
         throw new Error('يجب أن تكون البيانات كائن JSON وليست قائمة أو قيمة منفردة.');
       }
-      await request(`projects/${encodeURIComponent(projectId)}/data/${encodeURIComponent(collection)}`, {
-        method: 'POST', body: JSON.stringify({ data }),
-      });
-      setNotice('تم إنشاء المستند بنجاح.'); await load();
+      const path = `projects/${encodeURIComponent(projectId)}/data/${encodeURIComponent(collection)}`;
+      if (editingId) {
+        await request(`${path}/${encodeURIComponent(editingId)}`, {
+          method: 'PATCH', body: JSON.stringify({ data }),
+        });
+        setNotice('تم تحديث المستند بنجاح.');
+        setEditingId(null);
+      } else {
+        await request(path, { method: 'POST', body: JSON.stringify({ data }) });
+        setNotice('تم إنشاء المستند بنجاح.');
+      }
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إنشاء المستند');
     } finally { setSaving(false); }
@@ -87,14 +96,23 @@ export default function DatabasePanel({ projectId }: { projectId: string }) {
     {!validCollection && <p className="error">اسم المجموعة يجب أن يبدأ بحرف إنجليزي ويحتوي على أحرف وأرقام وشرطة أو شرطة سفلية فقط.</p>}
     <form className="document-form" onSubmit={create}>
       <label>بيانات المستند بصيغة JSON<textarea value={json} onChange={e => setJson(e.target.value)} rows={7} spellCheck={false} /></label>
-      <button disabled={saving || !validCollection}>{saving ? 'جارٍ الحفظ…' : 'إضافة مستند'}</button>
+      <div className="document-actions">
+        <button disabled={saving || !validCollection}>{saving ? 'جارٍ الحفظ…' : editingId ? 'حفظ التعديلات' : 'إضافة مستند'}</button>
+        {editingId && <button type="button" className="select-project" disabled={saving} onClick={() => { setEditingId(null); setJson(`{
+  "title": "مستند جديد",
+  "active": true
+}`); }}>إلغاء التعديل</button>}
+      </div>
     </form>
     {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
     <div className="document-list">
       {documents.map(doc => <article className="document-row" key={doc.id}>
         <div className="document-meta"><strong>{doc.id}</strong><span>{new Date(doc.createdAt).toLocaleString('ar')}</span></div>
         <pre>{JSON.stringify(doc.data, null, 2)}</pre>
-        <button className="revoke-button" disabled={saving} onClick={() => void remove(doc.id)}>حذف المستند</button>
+        <div className="document-actions">
+          <button className="select-project" disabled={saving} onClick={() => { setEditingId(doc.id); setJson(JSON.stringify(doc.data, null, 2)); setError(''); setNotice(`تعديل المستند ${doc.id}`); }}>تعديل</button>
+          <button className="revoke-button" disabled={saving} onClick={() => void remove(doc.id)}>حذف المستند</button>
+        </div>
       </article>)}
       {!loading && validCollection && documents.length === 0 && <div className="empty-state">لا توجد مستندات في هذه المجموعة حتى الآن.</div>}
     </div>
