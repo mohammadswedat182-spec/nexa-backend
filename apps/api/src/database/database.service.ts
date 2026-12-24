@@ -30,12 +30,19 @@ export class DatabaseService {
     await this.assertProject(ownerId, projectId);
     this.assertCollection(collection);
     const safeData = this.validateData(data);
-    const document = await this.prisma.dataDocument.create({
-      data: { projectId, collection, data: safeData },
-      select: { id: true, collection: true, data: true, createdAt: true, updatedAt: true },
-    });
-    this.realtime.publish({ projectId, collection, operation: 'created', documentId: document.id, document });
-    return document;
+    const reserved = await this.prisma.$executeRaw`UPDATE "Project" SET "documentCount" = "documentCount" + 1 WHERE "id" = ${projectId} AND "documentCount" < "maxDocuments"`;
+    if (reserved !== 1) throw new BadRequestException('Project document quota has been reached');
+    try {
+      const document = await this.prisma.dataDocument.create({
+        data: { projectId, collection, data: safeData },
+        select: { id: true, collection: true, data: true, createdAt: true, updatedAt: true },
+      });
+      this.realtime.publish({ projectId, collection, operation: 'created', documentId: document.id, document });
+      return document;
+    } catch (error) {
+      await this.prisma.$executeRaw`UPDATE "Project" SET "documentCount" = GREATEST("documentCount" - 1, 0) WHERE "id" = ${projectId}`;
+      throw error;
+    }
   }
 
   async get(ownerId: string, projectId: string, collection: string, documentId: string) {
@@ -70,6 +77,7 @@ export class DatabaseService {
       where: { id: documentId, projectId, collection },
     });
     if (result.count !== 1) throw new NotFoundException('Document not found');
+    await this.prisma.$executeRaw`UPDATE "Project" SET "documentCount" = GREATEST("documentCount" - 1, 0) WHERE "id" = ${projectId}`;
     this.realtime.publish({ projectId, collection, operation: 'deleted', documentId });
     return { deleted: true };
   }
