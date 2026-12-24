@@ -22,7 +22,7 @@ The repository currently includes a NestJS API, a Next.js account dashboard, Pos
 6. Start API: `npm run dev:api`.
 7. Start dashboard in another terminal: `npm run dev:dashboard` (the dashboard proxies API requests to `http://localhost:3001/api/v1` by default).
 
-API health: `http://localhost:3001/api/v1/health`.
+API liveness: `http://localhost:3001/api/v1/health` (confirms the API process is responding). API readiness: `http://localhost:3001/api/v1/health/ready` (executes a lightweight PostgreSQL query and returns HTTP 503 if the database is unavailable).
 
 ## Authentication API
 
