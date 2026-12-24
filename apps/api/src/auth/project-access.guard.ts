@@ -47,6 +47,11 @@ export class ProjectAccessGuard implements CanActivate {
     try {
       const payload = await this.jwt.verifyAsync<AccessPayload>(token, { secret });
       if (payload.typ !== 'access' || typeof payload.sub !== 'string') throw new Error('Invalid access token');
+      const project = await this.prisma.project.findFirst({
+        where: { id: projectId, OR: [{ ownerId: payload.sub }, { members: { some: { userId: payload.sub } } }] },
+        select: { id: true },
+      });
+      if (!project) throw new Error('User is not a member of this project');
       request.user = { id: payload.sub };
       return true;
     } catch {
