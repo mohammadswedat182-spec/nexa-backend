@@ -274,7 +274,7 @@ export class ProjectsService {
       data: input,
       select: { id: true, maxDocuments: true, maxStorageBytes: true, maxStorageFiles: true },
     });
-    await this.recordAudit(projectId, actorId, 'project.limits_updated', 'project', projectId, input);
+    await this.recordAudit(projectId, actorId, 'project.limits_updated', 'project', projectId, Object.fromEntries(Object.entries(input).filter((entry) => entry[1] !== undefined)) as Record<string, number>);
     return updated;
   }
 
