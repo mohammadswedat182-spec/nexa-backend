@@ -12,6 +12,7 @@ function makeService(reservationResult, create = async () => ({
     $executeRaw: async (strings, ...values) => { rawCalls.push({ strings: [...strings], values }); return reservationResult; },
     dataDocument: { create },
   };
+  prisma.$transaction = async (callback) => callback(prisma);
   const realtime = { publish: () => {} };
   return { service: new DatabaseService(prisma, realtime), rawCalls };
 }
