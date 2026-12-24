@@ -35,6 +35,7 @@ export default function HomePage() {
   const [keyBusy, setKeyBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [verificationPending, setVerificationPending] = useState(false);
 
   const loadProjects = useCallback(async () => {
     const items: Project[] = await api('projects');
@@ -73,9 +74,18 @@ export default function HomePage() {
     try {
       const result = await api(`auth/${mode}`, { method: 'POST', body: JSON.stringify({ email, password }) });
       setPassword('');
-      if (mode === 'register' && result.verificationRequired) { setNotice('تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتفعيل الحساب قبل تسجيل الدخول.'); return; }
+      if (mode === 'register' && result.verificationRequired) { setVerificationPending(true); setNotice('تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتفعيل الحساب قبل تسجيل الدخول.'); return; }
       setUser(result.user); await loadProjects();
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول'); }
+    finally { setBusy(false); }
+  }
+
+  async function resendVerification() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api('auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) });
+      setNotice('إذا كان الحساب يحتاج إلى تأكيد، فستصلك رسالة جديدة على بريدك.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إرسال رسالة التأكيد'); }
     finally { setBusy(false); }
   }
 
@@ -137,6 +147,7 @@ export default function HomePage() {
       {notice && <p className="success">{notice}</p>}
       <button disabled={busy}>{busy ? 'جارٍ التنفيذ…' : mode === 'register' ? 'إنشاء حساب' : 'تسجيل الدخول'}</button>
     </form>
+    {verificationPending && <button type="button" className="text-button" disabled={busy} onClick={resendVerification}>إعادة إرسال رسالة التأكيد</button>}
     {mode === 'login' && <a className="text-button" href="/forgot-password">نسيت كلمة المرور؟</a>}
     <button className="text-button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setError(''); setNotice(''); }}>
       {mode === 'register' ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً'}
