@@ -17,10 +17,11 @@ test('accepts a valid project-scoped API key and records last use', async () => 
       findFirst: async (args) => {
         assert.equal(args.where.secretHash, hash);
         assert.equal(args.where.projectId, 'project-1');
-        return { id: 'key-1', project: { ownerId: 'owner-1' } };
+        return { id: 'key-1' };
       },
       update: async (args) => updates.push(args),
     },
+    project: { findUnique: async () => ({ ownerId: 'owner-1' }) },
   };
   const guard = new ProjectAccessGuard(prisma, {});
   const request = { params: { projectId: 'project-1' }, headers: { authorization: `Bearer ${token}` } };
@@ -30,7 +31,7 @@ test('accepts a valid project-scoped API key and records last use', async () => 
 });
 
 test('rejects a revoked, expired, or unknown project API key', async () => {
-  const prisma = { apiKey: { findFirst: async () => null, update: async () => undefined } };
+  const prisma = { apiKey: { findFirst: async () => null, update: async () => undefined }, project: { findUnique: async () => null } };
   const guard = new ProjectAccessGuard(prisma, {});
   const request = { params: { projectId: 'project-1' }, headers: { authorization: 'Bearer nexa_invalid' } };
   await assert.rejects(() => guard.canActivate(contextFor(request)), UnauthorizedException);
