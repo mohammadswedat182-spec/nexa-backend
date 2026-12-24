@@ -45,6 +45,9 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
     let active = true;
     setLoading(true);
     setError('');
+    setUsage(null);
+    setCanViewUsage(false);
+    setCanEditLimits(false);
     setMaxDocuments('');
     setMaxStorageBytes('');
     setMaxStorageFiles('');
