@@ -12,6 +12,12 @@ enum ProjectRole {
   MEMBER
 }
 
+enum PlanTier {
+  FREE
+  PRO
+  BUSINESS
+}
+
 model Project {
   id          String   @id @default(cuid())
   name        String
@@ -27,6 +33,7 @@ model Project {
   members       ProjectMember[]
   invitations   ProjectInvitation[]
   auditLogs     ProjectAuditLog[]
+  plan          PlanTier @default(FREE)
   maxDocuments Int @default(10000)
   maxStorageBytes Int @default(1073741824)
   maxStorageFiles Int @default(1000)
@@ -104,7 +111,6 @@ model StorageObject {
   @@index([projectId, createdAt])
 }
 
-
 model ProjectMember {
   id        String      @id @default(cuid())
   projectId String
@@ -117,7 +123,6 @@ model ProjectMember {
   @@unique([projectId, userId])
   @@index([userId, createdAt])
 }
-
 
 enum AuthTokenPurpose {
   EMAIL_VERIFICATION
