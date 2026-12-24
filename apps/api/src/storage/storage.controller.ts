@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ProjectAccessGuard } from '../auth/project-access.guard';
 import { StorageService } from './storage.service';
 import { MAX_STORAGE_FILE_BYTES } from './storage.constants';
 
@@ -12,7 +12,7 @@ type AuthenticatedRequest = Request & { user: { id: string } };
 type UploadedStorageFile = { originalname: string; mimetype: string; size: number; buffer: Buffer };
 
 @Controller('projects/:projectId/storage')
-@UseGuards(JwtAuthGuard)
+@UseGuards(ProjectAccessGuard)
 export class StorageController {
   constructor(private readonly storage: StorageService) {}
 
