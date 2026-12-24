@@ -76,7 +76,7 @@ export class DatabaseService {
 
   private async assertProject(ownerId: string, projectId: string) {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, ownerId },
+      where: { id: projectId, OR: [{ ownerId }, { members: { some: { userId: ownerId } } }] },
       select: { id: true },
     });
     if (!project) throw new NotFoundException('Project not found');
