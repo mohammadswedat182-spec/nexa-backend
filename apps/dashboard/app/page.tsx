@@ -1,5 +1,7 @@
 'use client';
 
+import DatabasePanel from './database-panel';
+
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type User = { id: string; email: string };
@@ -149,6 +151,7 @@ export default function HomePage() {
           {keys.length === 0 && <div className="empty-state">لا توجد مفاتيح لهذا المشروع بعد.</div>}</div>
       </section> : <div className="empty-state">أنشئ مشروعاً أو اختر مشروعاً لعرض مفاتيح API الخاصة به.</div>}
       {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
+      {selectedProjectId ? <><div className="section-heading"><div><p className="eyebrow">قاعدة البيانات</p><h2>إدارة البيانات</h2></div></div><DatabasePanel projectId={selectedProjectId} /></> : null}
       <div className="section-heading"><div><p className="eyebrow">خدمات المنصة</p><h2>قيد التطوير</h2></div></div>
       <div className="service-grid">{[{name:'Database',detail:'واجهات البيانات والمخططات'},{name:'Storage',detail:'تخزين الملفات والوسائط'},{name:'Realtime',detail:'الأحداث والاشتراكات المباشرة'}].map(item => <article className="service-card" key={item.name}><div className="service-icon">{item.name[0]}</div><h3>{item.name}</h3><p>{item.detail}</p><span className="coming">قيد التطوير</span></article>)}</div>
       <footer>Nexa Backend · لوحة ويب تجريبية</footer>
