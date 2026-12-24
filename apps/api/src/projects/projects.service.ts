@@ -126,6 +126,86 @@ export class ProjectsService {
     return { removed: true };
   }
 
+
+  async createInvitation(actorId: string, projectId: string, email: string, role: 'ADMIN' | 'MEMBER') {
+    const actor = await this.requireManager(actorId, projectId);
+    if (actor.role !== 'OWNER' && role === 'ADMIN') throw new ConflictException('Only the project owner can invite an admin');
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true, email: true, emailVerifiedAt: true } });
+    if (user?.emailVerifiedAt && user.id === actorId) throw new ConflictException('You already have access to this project');
+    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } });
+    if (!project) throw new NotFoundException('Project not found');
+    if (user?.id === project.ownerId) throw new ConflictException('The project owner already has full access');
+    if (user) {
+      const membership = await this.prisma.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: user.id } } });
+      if (membership) throw new ConflictException('This account is already a project member');
+    }
+    if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL || !process.env.APP_BASE_URL) {
+      throw new Error('Email delivery is not configured (RESEND_API_KEY, RESEND_FROM_EMAIL, APP_BASE_URL)');
+    }
+    const rawToken = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await this.prisma.projectInvitation.updateMany({
+      where: { projectId, email: normalizedEmail, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    const invitation = await this.prisma.projectInvitation.create({
+      data: { projectId, email: normalizedEmail, role, tokenHash, invitedById: actorId, expiresAt },
+      select: { id: true, email: true, role: true, expiresAt: true },
+    });
+    const configuredUrl = process.env.APP_BASE_URL!;
+    const baseUrl = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
+    const link = baseUrl + '/accept-invitation?token=' + encodeURIComponent(rawToken);
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL,
+          to: [normalizedEmail],
+          subject: 'You are invited to a Nexa project',
+          html: '<p>You have been invited to collaborate on ' + this.escapeHtml(project.name) + '.</p><p><a href="' + link + '">Accept invitation</a></p><p>This link expires in 7 days. Sign in with this email address before accepting.</p>',
+        }),
+      });
+      if (!response.ok) throw new Error('Email provider rejected the invitation');
+    } catch (error) {
+      await this.prisma.projectInvitation.updateMany({ where: { id: invitation.id, acceptedAt: null }, data: { revokedAt: new Date() } });
+      throw error;
+    }
+    return { ...invitation, sent: true };
+  }
+
+  async acceptInvitation(userId: string, token: string) {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const invitation = await this.prisma.projectInvitation.findFirst({
+      where: { tokenHash, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, projectId: true, email: true, role: true },
+    });
+    if (!invitation) throw new NotFoundException('Invitation is invalid, expired, or already used');
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, emailVerifiedAt: true } });
+    if (!user?.emailVerifiedAt || user.email.toLowerCase() !== invitation.email) {
+      throw new ConflictException('Sign in with the verified email address that received this invitation');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.projectInvitation.updateMany({
+        where: { id: invitation.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+        data: { acceptedAt: new Date() },
+      });
+      if (consumed.count !== 1) throw new ConflictException('Invitation has already been used');
+      await tx.projectMember.upsert({
+        where: { projectId_userId: { projectId: invitation.projectId, userId } },
+        create: { projectId: invitation.projectId, userId, role: invitation.role },
+        update: { role: invitation.role },
+      });
+    });
+    return { accepted: true, projectId: invitation.projectId, role: invitation.role };
+  }
+
+  private escapeHtml(value: string) {
+    return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+  }
+
   private async requireOwner(actorId: string, projectId: string) {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ownerId: actorId }, select: { id: true } });
     if (!project) throw new NotFoundException('Project not found');
