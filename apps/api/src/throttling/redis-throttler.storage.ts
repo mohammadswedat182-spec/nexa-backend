@@ -124,7 +124,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
     this.operations += 1;
     if (this.operations % 256 === 0) {
       for (const [entryKey, value] of this.localFallback) {
-        if (value.expiresAt <= now || value.blockedUntil <= now && value.totalHits > limit) {
+        if (value.expiresAt <= now) {
           this.localFallback.delete(entryKey);
         }
       }
