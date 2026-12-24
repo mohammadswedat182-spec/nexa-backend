@@ -82,6 +82,11 @@ export class ProjectsController {
     return this.projects.getPlanCatalog();
   }
 
+  @Get(':id/subscription')
+  getProjectSubscription(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.getProjectSubscription(req.user.id, id);
+  }
+
   @Get(':id/plan')
   getProjectPlan(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.projects.getProjectPlan(req.user.id, id);
