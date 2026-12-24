@@ -1,17 +1,18 @@
 # NEXA CONTROL
 
-An Arabic-first Android voice assistant starter app.
+Arabic-first Android voice assistant.
 
-## Features
-- Arabic speech recognition and spoken responses.
-- Opens supported apps and websites using Android intents.
-- Opens Home Assistant when installed; smart-home control itself requires a configured, authorized integration.
-- No passwords or API tokens are stored in source code.
+## Included
+- Arabic (Jordan) speech input and Arabic spoken responses.
+- Quick launch buttons for YouTube, Facebook, Google, Maps, Camera, Wi-Fi settings, Bluetooth settings, and Home Assistant.
+- Voice commands for opening supported apps/settings and searching Google.
+- Opens installed apps when available and falls back to their web pages where configured.
+- Requests microphone permission only when the voice feature is used.
+
+## Important
+This release automates supported app launches and Android settings screens. It does not silently toggle protected system settings, make calls, or control smart-home devices by itself. Home Assistant device control requires the Home Assistant app/server to be configured by the device owner.
 
 ## Build
-Open this folder in Android Studio, or run `gradle assembleDebug` with Gradle 8.9 and JDK 17.
+Use Android Studio or run `gradle assembleDebug` from this directory with JDK 17 and Gradle 8.9. GitHub Actions builds the debug APK on every change under `nexa-control/`.
 
-The GitHub Actions workflow at `.github/workflows/build-nexa-control.yml` builds a debug APK and uploads it as an artifact.
-
-## Requirements
-Android 8.0 (API 26) or newer. Microphone permission is requested only when you tap the voice button.
+Minimum Android version: Android 8.0 (API 26).
