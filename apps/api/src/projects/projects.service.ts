@@ -306,6 +306,27 @@ export class ProjectsService {
     };
   }
 
+  async listProjectInvoices(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, subscription: { select: { id: true } } },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+    if (!project.subscription) return { projectId, billingEnabled: false, invoices: [], notice: 'No payment provider is configured; invoices are not issued by Nexa.' };
+    const invoices = await this.prisma.billingInvoice.findMany({
+      where: { subscriptionId: project.subscription.id },
+      orderBy: [{ issuedAt: 'desc' }, { createdAt: 'desc' }],
+      take: 50,
+      select: {
+        id: true, invoiceNumber: true, status: true, currency: true,
+        amountDue: true, amountPaid: true, periodStart: true, periodEnd: true,
+        dueAt: true, paidAt: true, issuedAt: true, hostedInvoiceUrl: true,
+      },
+    });
+    return { projectId, billingEnabled: false, invoices, notice: 'Invoice records are read-only provider-synced metadata. Nexa does not issue invoices or process payments.' };
+  }
+
   async getUsage(actorId: string, projectId: string) {
     await this.requireManager(actorId, projectId);
     const [project, collections, members, activeApiKeys] = await Promise.all([
