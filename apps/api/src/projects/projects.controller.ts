@@ -1,50 +1,53 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { AdminKeyGuard } from './admin-key.guard';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateProjectDto, UpdateProjectDto } from './dto';
 import { ProjectsService } from './projects.service';
 
+type AuthenticatedRequest = Request & { user: { id: string } };
+
 @Controller('projects')
-@UseGuards(AdminKeyGuard)
+@UseGuards(JwtAuthGuard)
 export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Get()
-  list() {
-    return this.projects.list();
+  list(@Req() req: AuthenticatedRequest) {
+    return this.projects.list(req.user.id);
   }
 
   @Post()
-  create(@Body() body: CreateProjectDto) {
-    return this.projects.create(body);
+  create(@Req() req: AuthenticatedRequest, @Body() body: CreateProjectDto) {
+    return this.projects.create(req.user.id, body);
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.projects.get(id);
+  get(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.get(req.user.id, id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: UpdateProjectDto) {
-    return this.projects.update(id, body);
+  update(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: UpdateProjectDto) {
+    return this.projects.update(req.user.id, id, body);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.projects.remove(id);
+  remove(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.remove(req.user.id, id);
   }
 
   @Get(':id/keys')
-  listKeys(@Param('id') id: string) {
-    return this.projects.listApiKeys(id);
+  listKeys(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.listApiKeys(req.user.id, id);
   }
 
   @Post(':id/keys')
-  createKey(@Param('id') id: string, @Body('name') name: string) {
-    return this.projects.createApiKey(id, typeof name === 'string' && name.trim() ? name.trim() : 'Default key');
+  createKey(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body('name') name: string) {
+    return this.projects.createApiKey(req.user.id, id, typeof name === 'string' && name.trim() ? name.trim() : 'Default key');
   }
 
   @Delete(':id/keys/:keyId')
-  revokeKey(@Param('id') id: string, @Param('keyId') keyId: string) {
-    return this.projects.revokeApiKey(id, keyId);
+  revokeKey(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Param('keyId') keyId: string) {
+    return this.projects.revokeApiKey(req.user.id, id, keyId);
   }
 }
