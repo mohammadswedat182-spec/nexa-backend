@@ -53,6 +53,7 @@ Project management routes require the signed-in user's access token. The dashboa
 - `POST /api/v1/projects/:id/invitations/:invitationId/resend` — issue a fresh token and resend the invitation; the previous invitation is revoked.
 - `DELETE /api/v1/projects/:id/invitations/:invitationId` — revoke a pending invitation.
 - `POST /api/v1/projects/invitations/accept` — accept a single-use invitation while signed in with the invited, verified email.
+- `GET /api/v1/projects/:id/usage` — current resource usage totals for project managers (owner/admin): document and collection counts, stored file count/bytes, member count, and active API-key count.
 - `GET /api/v1/projects/:id/audit-logs` — latest 100 administrative events (owner/admin only).
 - `GET /api/v1/projects/:id/keys`
 - `POST /api/v1/projects/:id/keys`
@@ -118,6 +119,10 @@ The SDK provides auth, projects, database documents, storage uploads/downloads, 
 ## API request limits
 
 The API applies a shared Redis-backed rate limit of 100 requests per minute per client IP across API instances. The counter and temporary block are updated atomically in Redis, so instances behind a load balancer use the same limit. Set `REDIS_URL` to the shared Redis endpoint (default: `redis://localhost:6379`). If Redis becomes unavailable, the API falls back to a bounded per-process limiter and logs the degraded state; limits are no longer globally coordinated during that outage. Configure trusted proxy handling before relying on client IP limits behind a reverse proxy, and tune limits for your deployment.
+
+## Usage metrics
+
+The project dashboard and `GET /api/v1/projects/:id/usage` endpoint report live aggregate counts from PostgreSQL. Metrics include documents, collections, stored files and bytes, project members, and active API keys. They are read-only measurements, not billing records; quota enforcement, historical usage retention, and billing are not implemented yet.
 
 ## Security status
 
