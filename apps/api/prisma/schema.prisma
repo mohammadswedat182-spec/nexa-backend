@@ -50,6 +50,8 @@ model User {
   passwordHash String
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  emailVerifiedAt DateTime?
+  authTokens   AuthToken[]
   sessions     Session[]
   projects     Project[]
   memberships  ProjectMember[]
@@ -106,4 +108,23 @@ model ProjectMember {
 
   @@unique([projectId, userId])
   @@index([userId, createdAt])
+}
+
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model AuthToken {
+  id        String           @id @default(cuid())
+  tokenHash String           @unique
+  purpose   AuthTokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
 }
