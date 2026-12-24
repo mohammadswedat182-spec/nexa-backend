@@ -9,7 +9,7 @@ export class ProjectsService {
 
   list(ownerId: string) {
     return this.prisma.project.findMany({
-      where: { ownerId },
+      where: { OR: [{ ownerId }, { members: { some: { userId: ownerId } } }] },
       orderBy: { createdAt: 'desc' },
       select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
     });
@@ -29,7 +29,7 @@ export class ProjectsService {
 
   async get(ownerId: string, id: string) {
     const project = await this.prisma.project.findFirst({
-      where: { id, ownerId },
+      where: { id, OR: [{ ownerId }, { members: { some: { userId: ownerId } } }] },
       select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
     });
     if (!project) throw new NotFoundException('Project not found');
@@ -37,7 +37,7 @@ export class ProjectsService {
   }
 
   async update(ownerId: string, id: string, input: UpdateProjectDto) {
-    await this.get(ownerId, id);
+    await this.requireOwner(ownerId, id);
     return this.prisma.project.update({
       where: { id },
       data: input,
@@ -46,13 +46,13 @@ export class ProjectsService {
   }
 
   async remove(ownerId: string, id: string) {
-    await this.get(ownerId, id);
+    await this.requireOwner(ownerId, id);
     await this.prisma.project.delete({ where: { id } });
     return { deleted: true };
   }
 
   async createApiKey(ownerId: string, projectId: string, name: string) {
-    await this.get(ownerId, projectId);
+    await this.requireOwner(ownerId, projectId);
     const secret = `nexa_${randomBytes(32).toString('base64url')}`;
     const secretHash = createHash('sha256').update(secret).digest('hex');
     const key = await this.prisma.apiKey.create({
@@ -63,7 +63,7 @@ export class ProjectsService {
   }
 
   async listApiKeys(ownerId: string, projectId: string) {
-    await this.get(ownerId, projectId);
+    await this.requireOwner(ownerId, projectId);
     return this.prisma.apiKey.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
@@ -72,7 +72,7 @@ export class ProjectsService {
   }
 
   async revokeApiKey(ownerId: string, projectId: string, keyId: string) {
-    await this.get(ownerId, projectId);
+    await this.requireOwner(ownerId, projectId);
     const key = await this.prisma.apiKey.findFirst({ where: { id: keyId, projectId } });
     if (!key) throw new NotFoundException('API key not found');
     await this.prisma.apiKey.update({ where: { id: keyId }, data: { revokedAt: new Date() } });
@@ -121,6 +121,11 @@ export class ProjectsService {
     if (target.role === 'ADMIN' && actor.role !== 'OWNER') throw new ConflictException('Only the project owner can remove an admin');
     await this.prisma.projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
     return { removed: true };
+  }
+
+  private async requireOwner(actorId: string, projectId: string) {
+    const project = await this.prisma.project.findFirst({ where: { id: projectId, ownerId: actorId }, select: { id: true } });
+    if (!project) throw new NotFoundException('Project not found');
   }
 
   private async requireProjectAccess(actorId: string, projectId: string) {
