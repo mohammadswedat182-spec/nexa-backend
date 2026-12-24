@@ -91,7 +91,6 @@ export class AuthService {
     await this.prisma.authToken.updateMany({ where: { userId, purpose, usedAt: null }, data: { usedAt: new Date() } });
     await this.prisma.authToken.create({ data: { userId, purpose, tokenHash, expiresAt } });
     const configuredUrl = process.env.APP_BASE_URL!;
-    const configuredUrl = process.env.APP_BASE_URL!;
     const baseUrl = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
     const route = purpose === 'EMAIL_VERIFICATION' ? 'verify-email' : 'reset-password';
     const link = baseUrl + '/' + route + '?token=' + encodeURIComponent(rawToken);
