@@ -73,11 +73,13 @@ export class DatabaseService {
   async remove(ownerId: string, projectId: string, collection: string, documentId: string) {
     await this.assertProject(ownerId, projectId);
     this.assertCollection(collection);
-    const result = await this.prisma.dataDocument.deleteMany({
-      where: { id: documentId, projectId, collection },
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.dataDocument.deleteMany({
+        where: { id: documentId, projectId, collection },
+      });
+      if (result.count !== 1) throw new NotFoundException('Document not found');
+      await tx.$executeRaw`UPDATE "Project" SET "documentCount" = GREATEST("documentCount" - 1, 0) WHERE "id" = ${projectId}`;
     });
-    if (result.count !== 1) throw new NotFoundException('Document not found');
-    await this.prisma.$executeRaw`UPDATE "Project" SET "documentCount" = GREATEST("documentCount" - 1, 0) WHERE "id" = ${projectId}`;
     this.realtime.publish({ projectId, collection, operation: 'deleted', documentId });
     return { deleted: true };
   }
