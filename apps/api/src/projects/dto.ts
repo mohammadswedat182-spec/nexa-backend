@@ -1,4 +1,4 @@
-import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateProjectDto {
   @IsString()
@@ -26,4 +26,24 @@ export class UpdateProjectDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+}
+
+export class UpdateProjectLimitsDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  maxDocuments?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  maxStorageBytes?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  maxStorageFiles?: number;
 }
