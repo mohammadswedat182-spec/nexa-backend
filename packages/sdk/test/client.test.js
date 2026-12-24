@@ -74,3 +74,44 @@ test('session management methods use authenticated account routes', async () => 
   assert.equal(calls[1].init.method, 'DELETE');
   assert.equal(calls[1].init.headers.get('Authorization'), 'Bearer session-token');
 });
+
+test('registration returns verification-required result without setting an access token', async () => {
+  let request;
+  const client = new NexaClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    fetch: async (url, init = {}) => {
+      request = { url: String(url), init };
+      return new Response(JSON.stringify({ verificationRequired: true, message: 'Check your email' }), {
+        status: 201, headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  const result = await client.auth.register({ email: 'new@example.com', password: 'a-secure-test-password' });
+  assert.equal(result.verificationRequired, true);
+  assert.equal(client.getAccessToken(), undefined);
+  assert.equal(request.url, 'https://api.example.test/api/v1/auth/register');
+});
+
+test('email verification and password reset methods call their matching endpoints', async () => {
+  const calls = [];
+  const client = new NexaClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    fetch: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      return new Response(JSON.stringify({ message: 'accepted', accepted: true }), {
+        status: 200, headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  await client.auth.verifyEmail('verify-token');
+  await client.auth.resendVerification('person@example.com');
+  await client.auth.requestPasswordReset('person@example.com');
+  await client.auth.resetPassword('reset-token', 'a-new-strong-password');
+  assert.deepEqual(calls.map(call => call.url), [
+    'https://api.example.test/api/v1/auth/verify-email',
+    'https://api.example.test/api/v1/auth/resend-verification',
+    'https://api.example.test/api/v1/auth/forgot-password',
+    'https://api.example.test/api/v1/auth/reset-password',
+  ]);
+  assert.equal(JSON.parse(calls[3].init.body).newPassword, 'a-new-strong-password');
+});
