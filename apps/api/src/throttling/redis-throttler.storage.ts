@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { ThrottlerStorage, ThrottlerStorageRecord } from '@nestjs/throttler';
+import { ThrottlerStorage } from '@nestjs/throttler';
 import Redis from 'ioredis';
 
 const INCREMENT_SCRIPT = `
@@ -24,6 +24,13 @@ end
 
 return { hits, math.max(windowTtl, 0), blockTtl }
 `;
+
+type ThrottlerStorageRecord = {
+  totalHits: number;
+  timeToExpire: number;
+  isBlocked: boolean;
+  timeToBlockExpire: number;
+};
 
 type LocalWindow = {
   totalHits: number;
