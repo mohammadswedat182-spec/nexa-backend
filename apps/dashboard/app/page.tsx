@@ -72,7 +72,9 @@ export default function HomePage() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const result = await api(`auth/${mode}`, { method: 'POST', body: JSON.stringify({ email, password }) });
-      setUser(result.user); setPassword(''); await loadProjects();
+      setPassword('');
+      if (mode === 'register' && result.verificationRequired) { setNotice('تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتفعيل الحساب قبل تسجيل الدخول.'); return; }
+      setUser(result.user); await loadProjects();
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول'); }
     finally { setBusy(false); }
   }
@@ -132,9 +134,11 @@ export default function HomePage() {
       <label>البريد الإلكتروني<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
       <label>كلمة المرور<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={8} required value={password} onChange={e => setPassword(e.target.value)} /></label>
       {error && <p className="error">{error}</p>}
+      {notice && <p className="success">{notice}</p>}
       <button disabled={busy}>{busy ? 'جارٍ التنفيذ…' : mode === 'register' ? 'إنشاء حساب' : 'تسجيل الدخول'}</button>
     </form>
-    <button className="text-button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setError(''); }}>
+    {mode === 'login' && <a className="text-button" href="/forgot-password">نسيت كلمة المرور؟</a>}
+    <button className="text-button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setError(''); setNotice(''); }}>
       {mode === 'register' ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً'}
     </button>
     <p className="auth-foot">لا تشارك كلمة مرورك مع أي شخص.</p>
