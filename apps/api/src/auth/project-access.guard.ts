@@ -16,7 +16,8 @@ export class ProjectAccessGuard implements CanActivate {
     const header = request.headers.authorization ?? '';
     if (!header.startsWith('Bearer ')) throw new UnauthorizedException('Bearer token required');
     const token = header.slice(7).trim();
-    const projectId = request.params.projectId;
+    const rawProjectId = request.params.projectId;
+    const projectId = Array.isArray(rawProjectId) ? rawProjectId[0] : rawProjectId;
     if (!token || !projectId) throw new UnauthorizedException('Project token and project ID are required');
 
     if (token.startsWith('nexa_')) {
@@ -28,11 +29,16 @@ export class ProjectAccessGuard implements CanActivate {
           revokedAt: null,
           OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
         },
-        select: { id: true, project: { select: { ownerId: true } } },
+        select: { id: true },
       });
       if (!key) throw new UnauthorizedException('Invalid or expired project API key');
+      const project = await this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { ownerId: true },
+      });
+      if (!project) throw new UnauthorizedException('Project not found');
       await this.prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
-      request.user = { id: key.project.ownerId };
+      request.user = { id: project.ownerId };
       return true;
     }
 
