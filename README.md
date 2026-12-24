@@ -122,11 +122,11 @@ The API applies a shared Redis-backed rate limit of 100 requests per minute per 
 
 ## Usage metrics
 
-The project dashboard and `GET /api/v1/projects/:id/usage` endpoint report live aggregate counts from PostgreSQL. Metrics include documents, collections, stored files and bytes, project members, and active API keys. They are read-only measurements, not billing records; quota enforcement, historical usage retention, and billing are not implemented yet.
+The project dashboard and `GET /api/v1/projects/:id/usage` endpoint report project resource counters and limits. Default quotas are 10,000 documents, 1 GiB of stored files, and 1,000 files per project. Document creation and file upload reserve quota atomically in PostgreSQL; deletion releases the corresponding counters. Project owners can change limits with `PATCH /api/v1/projects/:id/limits` using any of `maxDocuments`, `maxStorageBytes`, and `maxStorageFiles`. Lowering a limit below current usage is allowed, but new writes remain blocked until usage falls below the configured limit. These controls are resource quotas, not billing; historical usage retention and payment processing are not implemented.
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Redis-backed shared rate limiting with a bounded local fallback and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Production deployment hardening remains outstanding. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner and authorized members, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Redis-backed shared rate limiting with a bounded local fallback and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Production deployment hardening remains outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
