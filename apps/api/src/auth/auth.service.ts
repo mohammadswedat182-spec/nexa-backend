@@ -98,14 +98,16 @@ export class AuthService {
     const html = purpose === 'EMAIL_VERIFICATION'
       ? '<p>Verify your Nexa account:</p><p><a href="' + link + '">Verify email</a></p><p>This link expires in 24 hours.</p>'
       : '<p>A password reset was requested for your Nexa account:</p><p><a href="' + link + '">Reset password</a></p><p>This link expires in 1 hour. If you did not request this, ignore this email.</p>';
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL, to: [email], subject, html }),
-    });
-    if (!response.ok) {
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL, to: [email], subject, html }),
+      });
+      if (!response.ok) throw new Error('Email provider rejected the message');
+    } catch (error) {
       await this.prisma.authToken.updateMany({ where: { tokenHash, usedAt: null }, data: { usedAt: new Date() } });
-      throw new Error('Email provider rejected the message');
+      throw error;
     }
   }
 
