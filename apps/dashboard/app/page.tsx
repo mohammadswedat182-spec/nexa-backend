@@ -1,0 +1,9 @@
+const services = [
+  { name: 'Authentication', detail: 'Users, sessions, and access tokens' },
+  { name: 'Database', detail: 'Managed data APIs and schema tools' },
+  { name: 'Storage', detail: 'File buckets and object management' },
+  { name: 'Realtime', detail: 'Live events and subscriptions' },
+];
+export default function HomePage() {
+  return <main className="shell"><aside className="sidebar"><div className="brand"><span className="brand-mark">N</span>Nexa</div><p className="nav-label">WORKSPACE</p><a className="nav-item active" href="/">Overview</a><a className="nav-item" href="#services">Services</a><div className="sidebar-bottom">Nexa Backend · v0.1.0</div></aside><section className="content"><header className="topbar"><span>Workspace / Overview</span><span className="connection"><i /> Platform foundation</span></header><div className="intro"><p className="eyebrow">YOUR BACKEND WORKSPACE</p><h1>Build without the backend busywork.</h1><p className="subheading">A unified home for your app's data, users, files, and realtime features.</p></div><section className="project-card"><div><p className="eyebrow">DEFAULT WORKSPACE</p><h2>My first project</h2><p className="muted">Your Nexa project space is ready to be configured.</p></div><span className="tag">Setup in progress</span></section><div className="section-heading" id="services"><div><p className="eyebrow">PLATFORM MODULES</p><h2>Services</h2></div><span className="muted">Foundation release</span></div><div className="service-grid">{services.map((service) => <article className="service-card" key={service.name}><div className="service-icon">{service.name.slice(0, 1)}</div><h3>{service.name}</h3><p>{service.detail}</p><span className="coming">Coming soon</span></article>)}</div><footer>Built for web, Android, and iOS · Nexa Backend</footer></section></main>;
+}
