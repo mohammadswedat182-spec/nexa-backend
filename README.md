@@ -45,15 +45,20 @@ Project management routes require the signed-in user's access token. The dashboa
 - `GET /api/v1/projects/:id`
 - `PATCH /api/v1/projects/:id`
 - `DELETE /api/v1/projects/:id`
+- `GET /api/v1/projects/:id/members` — list the owner and project members.
+- `POST /api/v1/projects/:id/members` — add/update a registered account by email; body: `{ "email": "person@example.com", "role": "ADMIN" }` (role defaults to `MEMBER`).
+- `DELETE /api/v1/projects/:id/members/:userId` — remove a member.
 - `GET /api/v1/projects/:id/keys`
 - `POST /api/v1/projects/:id/keys`
 - `DELETE /api/v1/projects/:id/keys/:keyId`
+
+The project owner has full control. Owners and admins can add members; only the owner can remove an admin. Members and admins can use their user access token for project-scoped database, storage, and realtime routes. Membership currently targets an already-registered Nexa account by email (no email invitation delivery yet). Project settings and API-key management remain owner-only.
 
 Project API key secrets are returned only once; only their SHA-256 hashes are stored. Signed-in users can issue, list, and revoke keys for projects they own from the dashboard. Copy a newly issued secret immediately and store it in a secure environment variable; it cannot be recovered from the dashboard. Never put platform administration secrets in browser code.
 
 ## Project Storage API
 
-Storage uses the MinIO service configured by `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET`. Files are stored under opaque, project-scoped object keys; the API never exposes MinIO credentials or permanent object URLs. All routes require the owning user's access token.
+Storage uses the MinIO service configured by `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET`. Files are stored under opaque, project-scoped object keys; the API never exposes MinIO credentials or permanent object URLs. All routes require a project member's access token or a valid project-scoped API key.
 
 - `GET /api/v1/projects/:projectId/storage` — list file metadata.
 - `POST /api/v1/projects/:projectId/storage` — upload one multipart field named `file` (maximum 10 MB).
@@ -64,7 +69,7 @@ Apply the new Prisma migration before using Storage. The dashboard proxy support
 
 ## Realtime API (development)
 
-Realtime updates are delivered over Server-Sent Events (SSE). Connect with a valid user access token and ensure the user owns the project.
+Realtime updates are delivered over Server-Sent Events (SSE). Connect with a valid user access token and ensure the user belongs to the project.
 
 - `GET /api/v1/projects/:projectId/realtime/health` — check the realtime transport.
 - `GET /api/v1/projects/:projectId/realtime/events` — open an SSE stream. Send the access token as an `Authorization: Bearer <token>` header (for example, with fetch streaming; native browser EventSource cannot set custom headers).
@@ -110,7 +115,7 @@ The API applies a baseline in-memory rate limit of 100 requests per minute per c
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification, password reset, per-project membership/roles, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification, password reset, invitations by email, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
