@@ -36,6 +36,9 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || 'تعذر تحميل إحصائيات الاستخدام');
     setUsage(data as Usage);
+    setMaxDocuments(String(data.database.limit));
+    setMaxStorageBytes(String(data.storage.maxBytes));
+    setMaxStorageFiles(String(data.storage.maxFiles));
   }
 
   useEffect(() => {
@@ -58,7 +61,12 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
         const usageResponse = await fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' });
         const usageData = await usageResponse.json().catch(() => ({}));
         if (!usageResponse.ok) throw new Error(usageData.message || 'تعذر تحميل إحصائيات الاستخدام');
-        if (active) setUsage(usageData as Usage);
+        if (active) {
+          setUsage(usageData as Usage);
+          setMaxDocuments(String(usageData.database.limit));
+          setMaxStorageBytes(String(usageData.storage.maxBytes));
+          setMaxStorageFiles(String(usageData.storage.maxFiles));
+        }
       }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل الإحصائيات'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -122,9 +130,9 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
     {canEditLimits && <form className="keys-panel" onSubmit={saveLimits} style={{ marginTop: 16 }}>
       <h3>إعداد حدود المشروع</h3>
       <p className="muted">تغيير الحدود متاح لمالك المشروع. خفض الحد إلى أقل من الاستهلاك الحالي يمنع عمليات الكتابة الجديدة حتى ينخفض الاستهلاك.</p>
-      <label>الحد الأقصى للمستندات<input type="number" min="1" max="1000000" required value={maxDocuments || String(usage.database.limit)} onChange={event => setMaxDocuments(event.target.value)} /></label>
-      <label>حد التخزين بالبايت<input type="number" min="1" max="2147483647" required value={maxStorageBytes || String(usage.storage.maxBytes)} onChange={event => setMaxStorageBytes(event.target.value)} /></label>
-      <label>الحد الأقصى لعدد الملفات<input type="number" min="1" max="100000" required value={maxStorageFiles || String(usage.storage.maxFiles)} onChange={event => setMaxStorageFiles(event.target.value)} /></label>
+      <label>الحد الأقصى للمستندات<input type="number" min="1" max="1000000" required value={maxDocuments} onChange={event => setMaxDocuments(event.target.value)} /></label>
+      <label>حد التخزين بالبايت<input type="number" min="1" max="2147483647" required value={maxStorageBytes} onChange={event => setMaxStorageBytes(event.target.value)} /></label>
+      <label>الحد الأقصى لعدد الملفات<input type="number" min="1" max="100000" required value={maxStorageFiles} onChange={event => setMaxStorageFiles(event.target.value)} /></label>
       <button disabled={saving}>{saving ? 'جارٍ الحفظ…' : 'حفظ حدود الاستخدام'}</button>
     </form>}
     {error && <p className="error">{error}</p>}
