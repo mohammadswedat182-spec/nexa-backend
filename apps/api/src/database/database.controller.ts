@@ -1,13 +1,13 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ProjectAccessGuard } from '../auth/project-access.guard';
 import { DatabaseService } from './database.service';
 import { WriteDocumentDto } from './dto';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
 
 @Controller('projects/:projectId/data')
-@UseGuards(JwtAuthGuard)
+@UseGuards(ProjectAccessGuard)
 export class DatabaseController {
   constructor(private readonly database: DatabaseService) {}
 
