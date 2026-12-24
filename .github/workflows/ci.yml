@@ -20,5 +20,7 @@ jobs:
         run: npm run test --workspace @nexa/sdk
       - name: Build API
         run: npm run build:api
+      - name: Test API
+        run: npm run test --workspace @nexa/api
       - name: Build dashboard
         run: npm run build:dashboard
