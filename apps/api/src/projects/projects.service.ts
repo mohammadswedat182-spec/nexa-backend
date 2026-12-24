@@ -95,13 +95,16 @@ export class ProjectsService {
   }
 
   async addMember(actorId: string, projectId: string, email: string, role: 'ADMIN' | 'MEMBER') {
-    await this.requireManager(actorId, projectId);
+    const actor = await this.requireManager(actorId, projectId);
+    if (actor.role !== 'OWNER' && role === 'ADMIN') throw new ConflictException('Only the project owner can assign the ADMIN role');
     const normalizedEmail = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true, email: true } });
     if (!user) throw new NotFoundException('User account not found. The invited user must register first.');
     const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
     if (!project) throw new NotFoundException('Project not found');
     if (user.id === project.ownerId) throw new ConflictException('The project owner already has full access');
+    const existing = await this.prisma.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: user.id } }, select: { role: true } });
+    if (actor.role !== 'OWNER' && existing?.role === 'ADMIN') throw new ConflictException('Only the project owner can change an admin role');
     const member = await this.prisma.projectMember.upsert({
       where: { projectId_userId: { projectId, userId: user.id } },
       create: { projectId, userId: user.id, role },
