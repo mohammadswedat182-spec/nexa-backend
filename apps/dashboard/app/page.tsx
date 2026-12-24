@@ -4,6 +4,8 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type User = { id: string; email: string };
 type Project = { id: string; name: string; slug: string; description?: string | null; createdAt: string };
+type ApiKey = { id: string; name: string; prefix: string; lastUsedAt?: string | null; expiresAt?: string | null; revokedAt?: string | null; createdAt: string };
+type IssuedKey = ApiKey & { secret: string; warning: string };
 
 async function api(path: string, init?: RequestInit) {
   const response = await fetch(`/api/backend/${path}`, { ...init, credentials: 'same-origin',
@@ -16,22 +18,39 @@ async function api(path: string, init?: RequestInit) {
 export default function HomePage() {
   const [user, setUser] = useState<User | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [issuedKey, setIssuedKey] = useState<IssuedKey | null>(null);
+  const [keyName, setKeyName] = useState('Default key');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [projectName, setProjectName] = useState('');
   const [mode, setMode] = useState<'login' | 'register'>('register');
   const [busy, setBusy] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const loadProjects = useCallback(async () => {
-    const items = await api('projects');
+    const items: Project[] = await api('projects');
     setProjects(items);
+    setSelectedProjectId(current => current && items.some(p => p.id === current) ? current : (items[0]?.id ?? ''));
+  }, []);
+
+  const loadKeys = useCallback(async (projectId: string) => {
+    if (!projectId) { setKeys([]); return; }
+    const items = await api(`projects/${encodeURIComponent(projectId)}/keys`);
+    setKeys(items);
   }, []);
 
   useEffect(() => {
     api('auth/me').then(async (account) => { setUser(account); await loadProjects(); }).catch(() => setUser(null));
   }, [loadProjects]);
+
+  useEffect(() => {
+    if (user && selectedProjectId) loadKeys(selectedProjectId).catch(err => setError(err instanceof Error ? err.message : 'تعذر تحميل المفاتيح'));
+    else setKeys([]);
+  }, [user, selectedProjectId, loadKeys]);
 
   async function submitAuth(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
@@ -47,15 +66,46 @@ export default function HomePage() {
     const slug = projectName.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
     if (slug.length < 2) { setError('اكتب اسماً يحتوي على حرفين إنجليزيين أو رقمين على الأقل.'); setBusy(false); return; }
     try {
-      await api('projects', { method: 'POST', body: JSON.stringify({ name: projectName.trim(), slug }) });
-      setProjectName(''); await loadProjects(); setNotice('تم إنشاء المشروع.');
+      const created: Project = await api('projects', { method: 'POST', body: JSON.stringify({ name: projectName.trim(), slug }) });
+      setProjectName(''); await loadProjects(); setSelectedProjectId(created.id); setNotice('تم إنشاء المشروع.');
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إنشاء المشروع'); }
     finally { setBusy(false); }
   }
 
+  async function createKey(event: FormEvent) {
+    event.preventDefault(); if (!selectedProjectId) return;
+    setKeyBusy(true); setError(''); setNotice(''); setIssuedKey(null);
+    try {
+      const created: IssuedKey = await api(`projects/${encodeURIComponent(selectedProjectId)}/keys`, {
+        method: 'POST', body: JSON.stringify({ name: keyName.trim() || 'Default key' }),
+      });
+      setIssuedKey(created); setKeyName(''); await loadKeys(selectedProjectId);
+      setNotice('تم إصدار المفتاح. انسخه الآن؛ لن يظهر مرة أخرى.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إصدار المفتاح'); }
+    finally { setKeyBusy(false); }
+  }
+
+  async function revokeKey(keyId: string) {
+    if (!selectedProjectId || !window.confirm('هل تريد إلغاء هذا المفتاح؟ لن تتمكن التطبيقات التي تستخدمه من الاتصال بعد ذلك.')) return;
+    setKeyBusy(true); setError(''); setNotice('');
+    try {
+      await api(`projects/${encodeURIComponent(selectedProjectId)}/keys/${encodeURIComponent(keyId)}`, { method: 'DELETE' });
+      await loadKeys(selectedProjectId); setNotice('تم إلغاء المفتاح.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذر إلغاء المفتاح'); }
+    finally { setKeyBusy(false); }
+  }
+
+  async function copySecret() {
+    if (!issuedKey) return;
+    try { await navigator.clipboard.writeText(issuedKey.secret); setNotice('تم نسخ المفتاح. احتفظ به في مكان آمن.'); }
+    catch { setNotice('تعذر النسخ تلقائياً؛ حدّد المفتاح وانسخه يدوياً.'); }
+  }
+
   async function logout() {
     setBusy(true);
-    try { await api('auth/logout', { method: 'POST', body: '{}' }); } finally { setUser(null); setProjects([]); setBusy(false); }
+    try { await api('auth/logout', { method: 'POST', body: '{}' }); } finally {
+      setUser(null); setProjects([]); setKeys([]); setSelectedProjectId(''); setIssuedKey(null); setBusy(false);
+    }
   }
 
   if (!user) return <main className="auth-shell"><section className="auth-card">
@@ -75,18 +125,32 @@ export default function HomePage() {
   </section></main>;
 
   return <main className="shell" dir="rtl"><aside className="sidebar"><div className="brand"><span className="brand-mark">N</span>Nexa</div>
-    <p className="nav-label">مساحة العمل</p><a className="nav-item active" href="#overview">نظرة عامة</a><a className="nav-item" href="#projects">المشاريع</a>
-    <div className="sidebar-bottom">Nexa Backend · v0.2.0</div></aside>
+    <p className="nav-label">مساحة العمل</p><a className="nav-item active" href="#overview">نظرة عامة</a><a className="nav-item" href="#projects">المشاريع</a><a className="nav-item" href="#api-keys">مفاتيح API</a>
+    <div className="sidebar-bottom">Nexa Backend · v0.3.0</div></aside>
     <section className="content"><header className="topbar"><span>مساحة العمل / الرئيسية</span><div className="account"><span>{user.email}</span><button className="logout" disabled={busy} onClick={logout}>تسجيل الخروج</button></div></header>
-      <div className="intro" id="overview"><p className="eyebrow">لوحة تحكم Nexa</p><h1>أهلاً بك في مساحة عملك.</h1><p className="subheading">أنشئ مشاريعك وابدأ بإعداد خدمات الـ Backend.</p></div>
-      <section className="project-card"><div><p className="eyebrow">حسابك</p><h2>{user.email}</h2><p className="muted">المشاريع المعروضة هنا مرتبطة بحسابك فقط.</p></div><span className="tag">حساب نشط</span></section>
+      <div className="intro" id="overview"><p className="eyebrow">لوحة تحكم Nexa</p><h1>أهلاً بك في مساحة عملك.</h1><p className="subheading">أنشئ مشاريعك وأدر مفاتيح الاتصال بخدمات الـ Backend.</p></div>
+      <section className="project-card"><div><p className="eyebrow">حسابك</p><h2>{user.email}</h2><p className="muted">المشاريع ومفاتيح API مرتبطة بحسابك فقط.</p></div><span className="tag">حساب نشط</span></section>
       <div className="section-heading" id="projects"><div><p className="eyebrow">مساحة العمل</p><h2>مشاريعك</h2></div><span className="muted">{projects.length} مشروع</span></div>
       <form className="create-project" onSubmit={createProject}><input aria-label="اسم المشروع" placeholder="اسم المشروع الجديد" minLength={2} maxLength={80} required value={projectName} onChange={e => setProjectName(e.target.value)} /><button disabled={busy}>إنشاء مشروع</button></form>
-      {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
-      <div className="project-list">{projects.map(project => <article className="service-card project-item" key={project.id}><div className="project-icon">P</div><div><h3>{project.name}</h3><p>{project.slug} · أُنشئ {new Date(project.createdAt).toLocaleDateString('ar')}</p></div><span className="coming">جاهز</span></article>)}
+      <div className="project-list">{projects.map(project => <article className={`service-card project-item ${selectedProjectId === project.id ? 'selected-project' : ''}`} key={project.id}>
+        <div className="project-icon">P</div><div className="project-info"><h3>{project.name}</h3><p>{project.slug} · أُنشئ {new Date(project.createdAt).toLocaleDateString('ar')}</p></div>
+        <button className="select-project" onClick={() => { setSelectedProjectId(project.id); setIssuedKey(null); }}>إدارة المشروع</button>
+      </article>)}
         {projects.length === 0 && <div className="empty-state">لا توجد مشاريع بعد. أنشئ مشروعك الأول من الأعلى.</div>}</div>
-      <div className="section-heading"><div><p className="eyebrow">خدمات المنصة</p><h2>قريباً</h2></div></div>
-      <div className="service-grid">{[{name:'Database',detail:'واجهات البيانات والمخططات'},{name:'Storage',detail:'تخزين الملفات والوسائط'},{name:'Realtime',detail:'الأحداث والاشتراكات المباشرة'},{name:'API Keys',detail:'مفاتيح وصول خاصة بكل مشروع'}].map(item => <article className="service-card" key={item.name}><div className="service-icon">{item.name[0]}</div><h3>{item.name}</h3><p>{item.detail}</p><span className="coming">قيد التطوير</span></article>)}</div>
+
+      <div className="section-heading" id="api-keys"><div><p className="eyebrow">الأمان والاتصال</p><h2>مفاتيح API</h2></div><span className="muted">{keys.length} مفتاح</span></div>
+      {selectedProjectId ? <section className="keys-panel">
+        <div className="keys-panel-head"><div><h3>{projects.find(p => p.id === selectedProjectId)?.name ?? 'المشروع المحدد'}</h3><p>أنشئ مفاتيح وصول لهذا المشروع وألغِ المفاتيح غير المستخدمة.</p></div>
+          <span className="tag">مشروع محدد</span></div>
+        <form className="create-project key-create" onSubmit={createKey}><input aria-label="اسم المفتاح" placeholder="اسم المفتاح، مثلاً Android production" maxLength={80} value={keyName} onChange={e => setKeyName(e.target.value)} /><button disabled={keyBusy}>{keyBusy ? 'جارٍ التنفيذ…' : 'إصدار مفتاح'}</button></form>
+        {issuedKey && <div className="issued-key"><strong>انسخ المفتاح الآن</strong><p>لن نعرض السر مرة أخرى بعد مغادرة هذه الصفحة.</p><code>{issuedKey.secret}</code><button onClick={copySecret}>نسخ المفتاح</button></div>}
+        <div className="key-list">{keys.map(key => <article className="key-row" key={key.id}><div><strong>{key.name}</strong><p><code>{key.prefix}••••••••</code> · أُنشئ {new Date(key.createdAt).toLocaleDateString('ar')}</p></div>
+          {key.revokedAt ? <span className="revoked">ملغى</span> : <button className="revoke-button" disabled={keyBusy} onClick={() => revokeKey(key.id)}>إلغاء المفتاح</button>}</article>)}
+          {keys.length === 0 && <div className="empty-state">لا توجد مفاتيح لهذا المشروع بعد.</div>}</div>
+      </section> : <div className="empty-state">أنشئ مشروعاً أو اختر مشروعاً لعرض مفاتيح API الخاصة به.</div>}
+      {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
+      <div className="section-heading"><div><p className="eyebrow">خدمات المنصة</p><h2>قيد التطوير</h2></div></div>
+      <div className="service-grid">{[{name:'Database',detail:'واجهات البيانات والمخططات'},{name:'Storage',detail:'تخزين الملفات والوسائط'},{name:'Realtime',detail:'الأحداث والاشتراكات المباشرة'}].map(item => <article className="service-card" key={item.name}><div className="service-icon">{item.name[0]}</div><h3>{item.name}</h3><p>{item.detail}</p><span className="coming">قيد التطوير</span></article>)}</div>
       <footer>Nexa Backend · لوحة ويب تجريبية</footer>
     </section></main>;
 }
