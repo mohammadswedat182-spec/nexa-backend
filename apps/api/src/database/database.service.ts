@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
 
 const MAX_DOCUMENT_BYTES = 256 * 1024;
 const DEFAULT_PAGE_SIZE = 25;
@@ -8,7 +9,10 @@ const MAX_PAGE_SIZE = 100;
 
 @Injectable()
 export class DatabaseService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeService,
+ ) {}
 
   async list(ownerId: string, projectId: string, collection: string, rawLimit?: string) {
     await this.assertProject(ownerId, projectId);
@@ -26,10 +30,12 @@ export class DatabaseService {
     await this.assertProject(ownerId, projectId);
     this.assertCollection(collection);
     const safeData = this.validateData(data);
-    return this.prisma.dataDocument.create({
+    const document = await this.prisma.dataDocument.create({
       data: { projectId, collection, data: safeData },
       select: { id: true, collection: true, data: true, createdAt: true, updatedAt: true },
     });
+    this.realtime.publish({ projectId, collection, operation: 'created', documentId: document.id, document });
+    return document;
   }
 
   async get(ownerId: string, projectId: string, collection: string, documentId: string) {
@@ -52,7 +58,9 @@ export class DatabaseService {
       data: { data: safeData },
     });
     if (result.count !== 1) throw new NotFoundException('Document not found');
-    return this.get(ownerId, projectId, collection, documentId);
+    const document = await this.get(ownerId, projectId, collection, documentId);
+    this.realtime.publish({ projectId, collection, operation: 'updated', documentId, document });
+    return document;
   }
 
   async remove(ownerId: string, projectId: string, collection: string, documentId: string) {
@@ -62,6 +70,7 @@ export class DatabaseService {
       where: { id: documentId, projectId, collection },
     });
     if (result.count !== 1) throw new NotFoundException('Document not found');
+    this.realtime.publish({ projectId, collection, operation: 'deleted', documentId });
     return { deleted: true };
   }
 
