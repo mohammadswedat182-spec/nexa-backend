@@ -106,7 +106,7 @@ export class NexaClient {
       this.request<StorageFile[]>(`/projects/${this.segment(projectId)}/storage`),
     upload: (projectId: string, file: File | Blob, filename?: string) => {
       const form = new FormData();
-      form.append('file', file, filename ?? (file instanceof File ? file.name : 'upload.bin'));
+      form.append('file', file, filename ?? (typeof File !== 'undefined' && file instanceof File ? file.name : 'upload.bin'));
       return this.request<StorageFile>(`/projects/${this.segment(projectId)}/storage`, { method: 'POST', body: form });
     },
     download: async (projectId: string, fileId: string, signal?: AbortSignal) => {
@@ -120,7 +120,7 @@ export class NexaClient {
 
   constructor(options: NexaOptions) {
     if (!options.baseUrl.trim()) throw new Error('Nexa baseUrl is required');
-    this.baseUrl = options.baseUrl.replace(/\\/+$/, '');
+    this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.requestFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.accessToken = options.accessToken;
   }
@@ -146,19 +146,19 @@ export class NexaClient {
     try {
       while (true) {
         const { value, done } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done }).replace(/\\r\\n/g, '\\n');
-        let boundary = buffer.indexOf('\\n\\n');
+        buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, '\n');
+        let boundary = buffer.indexOf('\n\n');
         while (boundary !== -1) {
           const frame = buffer.slice(0, boundary);
           buffer = buffer.slice(boundary + 2);
           let eventType = 'message';
           const data: string[] = [];
-          for (const line of frame.split('\\n')) {
+          for (const line of frame.split('\n')) {
             if (line.startsWith('event:')) eventType = line.slice(6).trim();
             if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
           }
-          if (eventType === 'database.change' && data.length) yield JSON.parse(data.join('\\n')) as DatabaseChange<T>;
-          boundary = buffer.indexOf('\\n\\n');
+          if (eventType === 'database.change' && data.length) yield JSON.parse(data.join('\n')) as DatabaseChange<T>;
+          boundary = buffer.indexOf('\n\n');
         }
         if (done) break;
       }
@@ -173,7 +173,7 @@ export class NexaClient {
   }
 
   private segment(value: string) {
-    if (!value || value.includes('\\0')) throw new Error('Path parameters must be non-empty strings');
+    if (!value || value.includes('\0')) throw new Error('Path parameters must be non-empty strings');
     return encodeURIComponent(value);
   }
 
