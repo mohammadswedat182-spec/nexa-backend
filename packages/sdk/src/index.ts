@@ -61,7 +61,7 @@ type RequestOptions = {
 export class NexaClient {
   private readonly baseUrl: string;
   private readonly requestFetch: typeof fetch;
-  private accessToken?: string;
+  private accessToken: string | undefined;
 
   readonly auth = {
     register: (input: { email: string; password: string }) =>
@@ -183,12 +183,10 @@ export class NexaClient {
     if (options.body !== undefined && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    return this.requestFetch(`${this.baseUrl}${path}`, {
-      method: options.method ?? 'GET',
-      headers,
-      body: options.body,
-      signal: options.signal,
-    });
+    const init: RequestInit = { method: options.method ?? 'GET', headers };
+    if (options.body !== undefined) init.body = options.body;
+    if (options.signal !== undefined) init.signal = options.signal;
+    return this.requestFetch(`${this.baseUrl}${path}`, init);
   }
 
   private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
