@@ -18,6 +18,15 @@ enum PlanTier {
   BUSINESS
 }
 
+enum SubscriptionStatus {
+  INCOMPLETE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
 model Project {
   id          String   @id @default(cuid())
   name        String
@@ -34,6 +43,7 @@ model Project {
   invitations   ProjectInvitation[]
   auditLogs     ProjectAuditLog[]
   plan          PlanTier @default(FREE)
+  subscription  Subscription?
   maxDocuments Int @default(10000)
   maxStorageBytes Int @default(1073741824)
   maxStorageFiles Int @default(1000)
@@ -173,4 +183,24 @@ model ProjectAuditLog {
   @@index([projectId, createdAt])
   @@index([projectId, action, createdAt])
   @@index([actorId, createdAt])
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  projectId              String             @unique
+  project                Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  plan                   PlanTier
+  status                 SubscriptionStatus @default(INCOMPLETE)
+  provider               String?
+  providerCustomerId     String?            @unique
+  providerSubscriptionId String?            @unique
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  canceledAt             DateTime?
+  endedAt                DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  @@index([status, currentPeriodEnd])
 }
