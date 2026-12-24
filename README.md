@@ -69,6 +69,13 @@ Realtime updates are delivered over Server-Sent Events (SSE). Connect with a val
 
 The stream emits `database.change` events when documents in the project are created, updated, or deleted. Events include project ID, collection, operation, document ID, and the resulting document for create/update. This first implementation uses in-process delivery: it works within one API instance and is not yet a multi-instance Redis pub/sub service. Reconnect and re-fetch data after disconnects; events are not persisted.
 
+## Native SDKs
+
+- Android Kotlin: `packages/android-sdk` (authentication, profile, projects, database CRUD and file upload).
+- iOS Swift Package: `packages/ios-sdk` (authentication, profile, projects and database document operations).
+
+See each package README for setup and platform security guidance. These are initial client libraries; feature parity and device-level integration tests are still pending.
+
 ## JavaScript / TypeScript SDK
 
 A framework-agnostic SDK is available in `packages/sdk`. It supports browser and modern Node.js runtimes with the Fetch API.
