@@ -14,7 +14,7 @@ async function request(path: string, init?: RequestInit) {
   return data;
 }
 
-export default function MembersPanel({ projectId }: { projectId: string }) {
+export default function MembersPanel({ projectId, userEmail }: { projectId: string; userEmail: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
@@ -35,8 +35,8 @@ export default function MembersPanel({ projectId }: { projectId: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const actor = members.find(member => member.role === 'OWNER');
-  const canManage = Boolean(actor) || members.some(member => member.role === 'ADMIN' && member.id !== actor?.id);
+  const currentMember = members.find(member => member.email.toLowerCase() === userEmail.toLowerCase());
+  const canManage = currentMember?.role === 'OWNER' || currentMember?.role === 'ADMIN';
 
   async function add(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
