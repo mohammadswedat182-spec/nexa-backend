@@ -60,6 +60,15 @@ Storage uses the MinIO service configured by `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3
 
 Apply the new Prisma migration before using Storage. The dashboard proxy supports multipart uploads and streams downloads without exposing access tokens to browser JavaScript.
 
+## Realtime API (development)
+
+Realtime updates are delivered over Server-Sent Events (SSE). Connect with a valid user access token and ensure the user owns the project.
+
+- `GET /api/v1/projects/:projectId/realtime/health` — check the realtime transport.
+- `GET /api/v1/projects/:projectId/realtime/events` — open an SSE stream. Send the access token as an `Authorization: Bearer <token>` header (for example, with fetch streaming; native browser EventSource cannot set custom headers).
+
+The stream emits `database.change` events when documents in the project are created, updated, or deleted. Events include project ID, collection, operation, document ID, and the resulting document for create/update. This first implementation uses in-process delivery: it works within one API instance and is not yet a multi-instance Redis pub/sub service. Reconnect and re-fetch data after disconnects; events are not persisted.
+
 ## Security status
 
 This is an early development release. Public account registration is enabled. Projects are scoped to their owner account. Email verification, password reset, rate limiting, per-project membership/roles, and API-key authentication for data-plane requests are not implemented yet. Deploy only in a controlled development environment until those controls are added.
