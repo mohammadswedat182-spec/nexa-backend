@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type Member = { id: string; email: string; role: 'OWNER' | 'ADMIN' | 'MEMBER'; membershipId?: string; createdAt?: string };
+type Invitation = { id: string; email: string; role: 'ADMIN' | 'MEMBER'; expiresAt: string; createdAt: string };
 
 async function request(path: string, init?: RequestInit) {
   const response = await fetch(`/api/backend/${path}`, {
@@ -16,6 +17,7 @@ async function request(path: string, init?: RequestInit) {
 
 export default function MembersPanel({ projectId, userEmail }: { projectId: string; userEmail: string }) {
   const [members, setMembers] = useState<Member[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
   const [loading, setLoading] = useState(false);
@@ -24,11 +26,14 @@ export default function MembersPanel({ projectId, userEmail }: { projectId: stri
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
-    if (!projectId) { setMembers([]); return; }
+    if (!projectId) { setMembers([]); setInvitations([]); return; }
     setLoading(true); setError('');
     try {
-      const result: Member[] = await request(`projects/${encodeURIComponent(projectId)}/members`);
-      setMembers(result);
+      const [result, pending] = await Promise.all([
+        request(`projects/${encodeURIComponent(projectId)}/members`) as Promise<Member[]>,
+        request(`projects/${encodeURIComponent(projectId)}/invitations`) as Promise<Invitation[]>,
+      ]);
+      setMembers(result); setInvitations(pending);
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تحميل أعضاء المشروع'); }
     finally { setLoading(false); }
   }, [projectId]);
@@ -46,6 +51,22 @@ export default function MembersPanel({ projectId, userEmail }: { projectId: stri
       });
       setEmail(''); setNotice('تم إرسال دعوة بالبريد. تنتهي صلاحيتها خلال 7 أيام.');
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذرت إضافة العضو'); }
+    finally { setSaving(false); }
+  }
+
+  async function invitationAction(invitation: Invitation, action: 'resend' | 'revoke') {
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const base = \`projects/\${encodeURIComponent(projectId)}/invitations/\${encodeURIComponent(invitation.id)}\`;
+      if (action === 'resend') {
+        await request(\`\${base}/resend\`, { method: 'POST' });
+        setNotice('تم إرسال دعوة جديدة، وأُبطلت الدعوة السابقة.');
+      } else {
+        await request(base, { method: 'DELETE' });
+        setNotice('تم إلغاء الدعوة.');
+      }
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'تعذرت إدارة الدعوة'); }
     finally { setSaving(false); }
   }
 
@@ -67,6 +88,17 @@ export default function MembersPanel({ projectId, userEmail }: { projectId: stri
       <button disabled={saving || !email.trim()}>{saving ? 'جارٍ التنفيذ…' : 'إرسال دعوة'}</button>
     </form>}
     {loading && <p className="muted">جارٍ تحميل الأعضاء…</p>}
+    {canManage && invitations.length > 0 && <div className="pending-invitations">
+      <h4>الدعوات المعلّقة ({invitations.length})</h4>
+      {invitations.map(invitation => <article className="member-row" key={invitation.id}>
+        <div><strong>{invitation.email}</strong><p>{invitation.role === 'ADMIN' ? 'مسؤول' : 'عضو'} · تنتهي {new Date(invitation.expiresAt).toLocaleDateString('ar')}</p></div>
+        <div className="invitation-actions">
+          <button disabled={saving} onClick={() => void invitationAction(invitation, 'resend')}>إعادة الإرسال</button>
+          <button className="revoke-button" disabled={saving} onClick={() => void invitationAction(invitation, 'revoke')}>إلغاء</button>
+        </div>
+      </article>)}
+    </div>}
+
     <div className="member-list">{members.map(member => <article className="member-row" key={member.id}>
       <div><strong>{member.email}</strong><p>{member.role === 'OWNER' ? 'مالك المشروع' : member.role === 'ADMIN' ? 'مسؤول' : 'عضو'}</p></div>
       {member.membershipId && <button className="revoke-button" disabled={saving} onClick={() => void remove(member)}>إزالة</button>}
