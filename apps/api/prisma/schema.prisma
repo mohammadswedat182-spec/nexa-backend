@@ -27,6 +27,12 @@ model Project {
   members       ProjectMember[]
   invitations   ProjectInvitation[]
   auditLogs     ProjectAuditLog[]
+  maxDocuments Int @default(10000)
+  maxStorageBytes Int @default(1073741824)
+  maxStorageFiles Int @default(1000)
+  documentCount Int @default(0)
+  storageBytes Int @default(0)
+  storageFileCount Int @default(0)
 
   @@index([ownerId, createdAt])
 }
