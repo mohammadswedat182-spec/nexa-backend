@@ -18,6 +18,7 @@ model Project {
   updatedAt   DateTime @updatedAt
   apiKeys     ApiKey[]
   documents   DataDocument[]
+  storageObjects StorageObject[]
 
   @@index([ownerId, createdAt])
 }
@@ -71,4 +72,17 @@ model DataDocument {
 
   @@index([projectId, collection, createdAt])
   @@index([projectId, collection, id])
+}
+
+model StorageObject {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  objectKey   String   @unique
+  filename    String
+  contentType String
+  size        Int
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, createdAt])
 }
