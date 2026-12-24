@@ -178,6 +178,41 @@ export class ProjectsService {
     return { ...invitation, sent: true };
   }
 
+  async listInvitations(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    return this.prisma.projectInvitation.findMany({
+      where: { projectId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, email: true, role: true, expiresAt: true, createdAt: true, invitedById: true },
+    });
+  }
+
+  async revokeInvitation(actorId: string, projectId: string, invitationId: string) {
+    const actor = await this.requireManager(actorId, projectId);
+    const invitation = await this.prisma.projectInvitation.findFirst({
+      where: { id: invitationId, projectId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, role: true },
+    });
+    if (!invitation) throw new NotFoundException('Pending invitation not found');
+    const result = await this.prisma.projectInvitation.updateMany({
+      where: { id: invitationId, projectId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      data: { revokedAt: new Date() },
+    });
+    if (result.count !== 1) throw new ConflictException('Invitation is no longer pending');
+    await this.recordAudit(projectId, actorId, 'invitation.revoked', 'invitation', invitationId, { role: invitation.role });
+    return { revoked: true };
+  }
+
+  async resendInvitation(actorId: string, projectId: string, invitationId: string) {
+    await this.requireManager(actorId, projectId);
+    const invitation = await this.prisma.projectInvitation.findFirst({
+      where: { id: invitationId, projectId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { email: true, role: true },
+    });
+    if (!invitation) throw new NotFoundException('Pending invitation not found');
+    return this.createInvitation(actorId, projectId, invitation.email, invitation.role);
+  }
+
   async acceptInvitation(userId: string, token: string) {
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const invitation = await this.prisma.projectInvitation.findFirst({
