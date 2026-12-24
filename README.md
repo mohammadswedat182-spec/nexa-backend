@@ -47,7 +47,7 @@ Project management routes require the signed-in user's access token. The dashboa
 - `POST /api/v1/projects/:id/keys`
 - `DELETE /api/v1/projects/:id/keys/:keyId`
 
-Project API key secrets are returned only once; only their SHA-256 hashes are stored. Never put the platform admin key in browser code.
+Project API key secrets are returned only once; only their SHA-256 hashes are stored. Signed-in users can issue, list, and revoke keys for projects they own from the dashboard. Copy a newly issued secret immediately and store it in a secure environment variable; it cannot be recovered from the dashboard. Never put platform administration secrets in browser code.
 
 ## Security status
 
