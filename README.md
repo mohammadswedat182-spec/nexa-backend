@@ -111,11 +111,11 @@ The SDK provides auth, projects, database documents, storage uploads/downloads, 
 
 ## API request limits
 
-The API applies a baseline in-memory rate limit of 100 requests per minute per client IP. This protects authentication and data routes from basic request bursts. The limiter is process-local; production deployments with multiple API instances should configure a shared Redis-backed throttling store and tune limits behind the trusted reverse proxy.
+The API applies a shared Redis-backed rate limit of 100 requests per minute per client IP across API instances. The counter and temporary block are updated atomically in Redis, so instances behind a load balancer use the same limit. Set `REDIS_URL` to the shared Redis endpoint (default: `redis://localhost:6379`). If Redis becomes unavailable, the API falls back to a bounded per-process limiter and logs the degraded state; limits are no longer globally coordinated during that outage. Configure trusted proxy handling before relying on client IP limits behind a reverse proxy, and tune limits for your deployment.
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Invitations by email, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Redis-backed shared rate limiting with a bounded local fallback and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Invitations by email and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
