@@ -91,13 +91,15 @@ export class StorageService {
     await this.assertProject(ownerId, projectId);
     const record = await this.prisma.storageObject.findFirst({
       where: { id: fileId, projectId },
-      select: { id: true, objectKey: true },
+      select: { id: true, objectKey: true, size: true },
     });
     if (!record) throw new NotFoundException('File not found');
     try {
       await this.client.removeObject(this.bucket, record.objectKey);
-      await this.prisma.storageObject.delete({ where: { id: record.id } });
-      await this.prisma.$executeRaw`UPDATE "Project" SET "storageBytes" = GREATEST("storageBytes" - (SELECT "size" FROM "StorageObject" WHERE "id" = ${record.id}), 0), "storageFileCount" = GREATEST("storageFileCount" - 1, 0) WHERE "id" = ${projectId}`.catch(() => undefined);
+      await this.prisma.$transaction(async (tx) => {
+        await tx.storageObject.delete({ where: { id: record.id } });
+        await tx.$executeRaw`UPDATE "Project" SET "storageBytes" = GREATEST("storageBytes" - ${record.size}, 0), "storageFileCount" = GREATEST("storageFileCount" - 1, 0) WHERE "id" = ${projectId}`;
+      });
       return { deleted: true };
     } catch {
       throw new InternalServerErrorException('File deletion failed');
