@@ -48,3 +48,10 @@ button:disabled{opacity:.6;cursor:wait}.text-button{border:0;background:transpar
 
 .document-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .document-actions>button{cursor:pointer}
+
+.storage-upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#0e1729}
+.storage-upload label{font-size:11px;color:#c8d2e7}.storage-upload input{max-width:100%;color:var(--muted);font-size:11px}
+.storage-upload button{border:0;border-radius:8px;padding:9px 14px;background:#7888f3;color:#0b1020;font-weight:750;cursor:pointer}
+.storage-upload .muted{font-size:10px}.storage-list{display:grid;gap:8px}.storage-row{border:1px solid var(--line);border-radius:9px;padding:12px}
+.storage-file-info{min-width:0;flex:1}.storage-file-info strong{font-size:12px;overflow-wrap:anywhere}.storage-file-info p{font-size:10px;color:var(--muted);margin:5px 0 0}
+@media(max-width:700px){.storage-upload{align-items:stretch;flex-direction:column}.storage-upload button{width:100%}.storage-row{align-items:flex-start;flex-direction:column}}
