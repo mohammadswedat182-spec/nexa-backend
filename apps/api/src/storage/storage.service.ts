@@ -51,6 +51,8 @@ export class StorageService {
     const objectKey = `${projectId}/${randomUUID()}`;
 
     await this.ensureBucket();
+    const reserved = await this.prisma.$executeRaw`UPDATE "Project" SET "storageBytes" = "storageBytes" + ${file.size}, "storageFileCount" = "storageFileCount" + 1 WHERE "id" = ${projectId} AND "storageBytes" + ${file.size} <= "maxStorageBytes" AND "storageFileCount" < "maxStorageFiles"`;
+    if (reserved !== 1) throw new BadRequestException('Project storage quota has been reached');
     try {
       await this.client.putObject(this.bucket, objectKey, file.buffer, file.size, { 'Content-Type': contentType });
       try {
@@ -64,6 +66,7 @@ export class StorageService {
         throw error;
       }
     } catch (error) {
+      await this.prisma.$executeRaw`UPDATE "Project" SET "storageBytes" = GREATEST("storageBytes" - ${file.size}, 0), "storageFileCount" = GREATEST("storageFileCount" - 1, 0) WHERE "id" = ${projectId}`;
       if (error instanceof BadRequestException) throw error;
       throw new InternalServerErrorException('File upload failed');
     }
@@ -94,6 +97,7 @@ export class StorageService {
     try {
       await this.client.removeObject(this.bucket, record.objectKey);
       await this.prisma.storageObject.delete({ where: { id: record.id } });
+      await this.prisma.$executeRaw`UPDATE "Project" SET "storageBytes" = GREATEST("storageBytes" - (SELECT "size" FROM "StorageObject" WHERE "id" = ${record.id}), 0), "storageFileCount" = GREATEST("storageFileCount" - 1, 0) WHERE "id" = ${projectId}`.catch(() => undefined);
       return { deleted: true };
     } catch {
       throw new InternalServerErrorException('File deletion failed');
