@@ -7,7 +7,8 @@
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "test": "node --test"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
