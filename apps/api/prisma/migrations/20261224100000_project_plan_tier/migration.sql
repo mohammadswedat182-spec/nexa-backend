@@ -1,0 +1,4 @@
+CREATE TYPE "PlanTier" AS ENUM ('FREE', 'PRO', 'BUSINESS');
+
+ALTER TABLE "Project"
+ADD COLUMN "plan" "PlanTier" NOT NULL DEFAULT 'FREE';
