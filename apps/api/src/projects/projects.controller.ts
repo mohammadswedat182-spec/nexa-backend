@@ -57,6 +57,21 @@ export class ProjectsController {
     return this.projects.createInvitation(req.user.id, id, body.email, body.role ?? 'MEMBER');
   }
 
+  @Get(':id/invitations')
+  listInvitations(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.listInvitations(req.user.id, id);
+  }
+
+  @Post(':id/invitations/:invitationId/resend')
+  resendInvitation(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Param('invitationId') invitationId: string) {
+    return this.projects.resendInvitation(req.user.id, id, invitationId);
+  }
+
+  @Delete(':id/invitations/:invitationId')
+  revokeInvitation(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Param('invitationId') invitationId: string) {
+    return this.projects.revokeInvitation(req.user.id, id, invitationId);
+  }
+
   @Post('invitations/accept')
   acceptInvitation(@Req() req: AuthenticatedRequest, @Body() body: AcceptInvitationDto) {
     return this.projects.acceptInvitation(req.user.id, body.token);
