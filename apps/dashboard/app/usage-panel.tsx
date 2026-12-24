@@ -41,6 +41,9 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
     let active = true;
     setLoading(true);
     setError('');
+    setMaxDocuments('');
+    setMaxStorageBytes('');
+    setMaxStorageFiles('');
     Promise.all([
       fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' }),
       fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/members', { credentials: 'same-origin' }),
