@@ -69,6 +69,32 @@ Realtime updates are delivered over Server-Sent Events (SSE). Connect with a val
 
 The stream emits `database.change` events when documents in the project are created, updated, or deleted. Events include project ID, collection, operation, document ID, and the resulting document for create/update. This first implementation uses in-process delivery: it works within one API instance and is not yet a multi-instance Redis pub/sub service. Reconnect and re-fetch data after disconnects; events are not persisted.
 
+## JavaScript / TypeScript SDK
+
+A framework-agnostic SDK is available in `packages/sdk`. It supports browser and modern Node.js runtimes with the Fetch API.
+
+Build it with:
+
+```bash
+npm run build:sdk
+```
+
+Example:
+
+```ts
+import { NexaClient } from '@nexa/sdk';
+
+const nexa = new NexaClient({ baseUrl: 'http://localhost:3001/api/v1' });
+const session = await nexa.auth.login({ email: 'you@example.com', password: 'your-password' });
+nexa.setAccessToken(session.accessToken);
+
+const projects = await nexa.projects.list();
+const projectId = projects[0].id;
+const docs = await nexa.database.list(projectId, 'profiles');
+```
+
+The SDK provides auth, projects, database documents, storage uploads/downloads, and an authenticated SSE async event stream. Store tokens securely in the host application; the SDK does not persist credentials automatically. For browser applications, prefer a server-side session or secure HttpOnly cookies rather than localStorage. Do not expose project secrets or administrative credentials in client bundles.
+
 ## Security status
 
 This is an early development release. Public account registration is enabled. Projects are scoped to their owner account. Email verification, password reset, rate limiting, per-project membership/roles, and API-key authentication for data-plane requests are not implemented yet. Deploy only in a controlled development environment until those controls are added.
