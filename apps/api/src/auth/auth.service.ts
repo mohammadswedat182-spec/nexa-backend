@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import * as bcrypt from 'bcryptjs';
 
 const ACCESS_TTL_SECONDS = 15 * 60;
@@ -14,6 +14,7 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   async register(email: string, password: string) {
+    this.assertEmailConfig();
     const normalizedEmail = email.trim().toLowerCase();
     const passwordHash = await bcrypt.hash(password, 12);
     try {
@@ -21,7 +22,8 @@ export class AuthService {
         data: { email: normalizedEmail, passwordHash },
         select: { id: true, email: true, createdAt: true },
       });
-      return this.issueSession(user.id, user);
+      await this.createAndSendToken(user.id, user.email, 'EMAIL_VERIFICATION');
+      return { verificationRequired: true, message: 'Check your email to verify your account.' };
     } catch (error) {
       if (this.isUniqueError(error)) throw new ConflictException('An account with this email already exists');
       throw error;
@@ -32,7 +34,78 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
     const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
     if (!user || !valid) throw new UnauthorizedException('Invalid email or password');
+    if (!user.emailVerifiedAt) throw new UnauthorizedException('Verify your email before signing in');
     return this.issueSession(user.id, { id: user.id, email: user.email, createdAt: user.createdAt });
+  }
+
+
+  async requestEmailVerification(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, email: true, emailVerifiedAt: true } });
+    if (user && !user.emailVerifiedAt) await this.createAndSendToken(user.id, user.email, 'EMAIL_VERIFICATION');
+    return { accepted: true, message: 'If the account needs verification, an email will be sent.' };
+  }
+
+  async verifyEmail(token: string) {
+    const record = await this.prisma.authToken.findFirst({ where: { tokenHash: this.hash(token), purpose: 'EMAIL_VERIFICATION', usedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, userId: true } });
+    if (!record) throw new UnauthorizedException('Verification link is invalid or expired');
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.authToken.updateMany({ where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+      if (consumed.count !== 1) throw new UnauthorizedException('Verification link is invalid or expired');
+      await tx.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } });
+      await tx.authToken.updateMany({ where: { userId: record.userId, purpose: 'EMAIL_VERIFICATION', usedAt: null }, data: { usedAt: new Date() } });
+    });
+    return { verified: true, message: 'Email verified. You can now sign in.' };
+  }
+
+  async requestPasswordReset(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, email: true } });
+    if (user) await this.createAndSendToken(user.id, user.email, 'PASSWORD_RESET');
+    return { accepted: true, message: 'If the account exists, password reset instructions will be sent.' };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const record = await this.prisma.authToken.findFirst({ where: { tokenHash: this.hash(token), purpose: 'PASSWORD_RESET', usedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, userId: true } });
+    if (!record) throw new UnauthorizedException('Password reset link is invalid or expired');
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.authToken.updateMany({ where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+      if (consumed.count !== 1) throw new UnauthorizedException('Password reset link is invalid or expired');
+      await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+      await tx.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.authToken.updateMany({ where: { userId: record.userId, purpose: 'PASSWORD_RESET', usedAt: null }, data: { usedAt: new Date() } });
+    });
+    return { passwordReset: true, message: 'Password updated. Sign in again.' };
+  }
+
+  private assertEmailConfig() {
+    if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL || !process.env.APP_BASE_URL) {
+      throw new Error('Email delivery is not configured (RESEND_API_KEY, RESEND_FROM_EMAIL, APP_BASE_URL)');
+    }
+  }
+
+  private async createAndSendToken(userId: string, email: string, purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET') {
+    this.assertEmailConfig();
+    const rawToken = randomBytes(32).toString('base64url');
+    const tokenHash = this.hash(rawToken);
+    const expiresAt = new Date(Date.now() + (purpose === 'EMAIL_VERIFICATION' ? 24 : 1) * 60 * 60 * 1000);
+    await this.prisma.authToken.updateMany({ where: { userId, purpose, usedAt: null }, data: { usedAt: new Date() } });
+    await this.prisma.authToken.create({ data: { userId, purpose, tokenHash, expiresAt } });
+    const baseUrl = process.env.APP_BASE_URL!.replace(/\\/$/, '');
+    const route = purpose === 'EMAIL_VERIFICATION' ? 'verify-email' : 'reset-password';
+    const link = baseUrl + '/' + route + '?token=' + encodeURIComponent(rawToken);
+    const subject = purpose === 'EMAIL_VERIFICATION' ? 'Verify your Nexa account' : 'Reset your Nexa password';
+    const html = purpose === 'EMAIL_VERIFICATION'
+      ? '<p>Verify your Nexa account:</p><p><a href="' + link + '">Verify email</a></p><p>This link expires in 24 hours.</p>'
+      : '<p>A password reset was requested for your Nexa account:</p><p><a href="' + link + '">Reset password</a></p><p>This link expires in 1 hour. If you did not request this, ignore this email.</p>';
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL, to: [email], subject, html }),
+    });
+    if (!response.ok) {
+      await this.prisma.authToken.updateMany({ where: { tokenHash, usedAt: null }, data: { usedAt: new Date() } });
+      throw new Error('Email provider rejected the message');
+    }
   }
 
   async refresh(refreshToken: string) {
