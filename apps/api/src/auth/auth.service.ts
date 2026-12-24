@@ -90,7 +90,8 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + (purpose === 'EMAIL_VERIFICATION' ? 24 : 1) * 60 * 60 * 1000);
     await this.prisma.authToken.updateMany({ where: { userId, purpose, usedAt: null }, data: { usedAt: new Date() } });
     await this.prisma.authToken.create({ data: { userId, purpose, tokenHash, expiresAt } });
-    const baseUrl = process.env.APP_BASE_URL!.replace(/\\/$/, '');
+    const configuredUrl = process.env.APP_BASE_URL!;
+    const baseUrl = configuredUrl.endsWith('/') ? configuredUrl.slice(0, -1) : configuredUrl;
     const route = purpose === 'EMAIL_VERIFICATION' ? 'verify-email' : 'reset-password';
     const link = baseUrl + '/' + route + '?token=' + encodeURIComponent(rawToken);
     const subject = purpose === 'EMAIL_VERIFICATION' ? 'Verify your Nexa account' : 'Reset your Nexa password';
