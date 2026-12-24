@@ -240,6 +240,40 @@ export class ProjectsService {
     return { accepted: true, projectId: invitation.projectId, role: invitation.role };
   }
 
+
+  getPlanCatalog() {
+    return {
+      currency: null,
+      billingEnabled: false,
+      plans: [
+        { id: 'FREE', name: 'Free', limits: { documents: 10000, storageBytes: 1073741824, storageFiles: 1000 }, purchasable: false },
+        { id: 'PRO', name: 'Pro', limits: { documents: 100000, storageBytes: 53687091200, storageFiles: 10000 }, purchasable: false },
+        { id: 'BUSINESS', name: 'Business', limits: { documents: 1000000, storageBytes: 536870912000, storageFiles: 100000 }, purchasable: false },
+      ],
+      notice: 'Plan tiers are a catalog preview only. Paid upgrades, prices, invoices, and payment processing are not enabled.',
+    };
+  }
+
+  async getProjectPlan(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, plan: true, maxDocuments: true, maxStorageBytes: true, maxStorageFiles: true },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+    return {
+      projectId: project.id,
+      currentPlan: project.plan,
+      limits: {
+        documents: project.maxDocuments,
+        storageBytes: project.maxStorageBytes,
+        storageFiles: project.maxStorageFiles,
+      },
+      billingStatus: 'NOT_CONFIGURED',
+      canUpgrade: false,
+    };
+  }
+
   async getUsage(actorId: string, projectId: string) {
     await this.requireManager(actorId, projectId);
     const [project, collections, members, activeApiKeys] = await Promise.all([
