@@ -46,7 +46,7 @@ export class StorageService {
     }
     const filename = basename(file.originalname.replace(/\\/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 255);
     if (!filename) throw new BadRequestException('Invalid file name');
-    const contentType = /^[\w.+-]+\/[\w.+-]+$/.test(file.mimetype) ? file.mimetype.slice(0, 127) : 'application/octet-stream';
+    // Multipart Content-Type is client-controlled; serve uploads as opaque binary data.\n    const contentType = 'application/octet-stream';
     const objectKey = `${projectId}/${randomUUID()}`;
 
     await this.ensureBucket();
@@ -101,7 +101,7 @@ export class StorageService {
 
   private async assertProject(ownerId: string, projectId: string) {
     const project = await this.prisma.project.findFirst({
-      where: { id: projectId, ownerId },
+      where: { id: projectId, OR: [{ ownerId }, { members: { some: { userId: ownerId } } }] },
       select: { id: true },
     });
     if (!project) throw new NotFoundException('Project not found');
