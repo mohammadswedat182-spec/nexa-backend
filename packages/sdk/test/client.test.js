@@ -52,3 +52,25 @@ test('HTTP errors are surfaced as NexaError', async () => {
     return true;
   });
 });
+
+test('session management methods use authenticated account routes', async () => {
+  const calls = [];
+  const client = new NexaClient({
+    baseUrl: 'https://api.example.test/api/v1',
+    accessToken: 'session-token',
+    fetch: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      return new Response(JSON.stringify(calls.length === 1
+        ? [{ id: 'session/one', createdAt: '2026-12-24T00:00:00.000Z', expiresAt: '2027-01-23T00:00:00.000Z', revokedAt: null }]
+        : { revoked: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  const sessions = await client.auth.sessions();
+  const result = await client.auth.revokeSession('session/one');
+  assert.equal(sessions[0].id, 'session/one');
+  assert.deepEqual(result, { revoked: true });
+  assert.equal(calls[0].url, 'https://api.example.test/api/v1/auth/sessions');
+  assert.equal(calls[1].url, 'https://api.example.test/api/v1/auth/sessions/session%2Fone');
+  assert.equal(calls[1].init.method, 'DELETE');
+  assert.equal(calls[1].init.headers.get('Authorization'), 'Bearer session-token');
+});
