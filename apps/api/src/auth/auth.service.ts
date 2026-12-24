@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -67,6 +67,23 @@ export class AuthService {
       data: { revokedAt: new Date() },
     });
     return { loggedOut: true };
+  }
+
+  async listSessions(userId: string) {
+    return this.prisma.session.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true, expiresAt: true, revokedAt: true },
+    });
+  }
+
+  async revokeSession(userId: string, sessionId: string) {
+    const result = await this.prisma.session.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (result.count !== 1) throw new NotFoundException('Active session not found');
+    return { revoked: true };
   }
 
   async me(userId: string) {
