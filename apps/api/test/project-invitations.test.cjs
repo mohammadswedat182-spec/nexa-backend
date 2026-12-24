@@ -10,6 +10,7 @@ test('accepts a valid invitation only for the matching verified account', async 
   const token = 'a-valid-invitation-token-that-is-long-enough';
   const calls = [];
   const prisma = {
+    projectAuditLog: { create: async () => ({ id: 'audit-1' }) },
     projectInvitation: {
       findFirst: async (args) => {
         assert.equal(args.where.tokenHash, hash(token));
