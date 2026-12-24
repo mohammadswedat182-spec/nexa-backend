@@ -240,6 +240,27 @@ export class ProjectsService {
     return { accepted: true, projectId: invitation.projectId, role: invitation.role };
   }
 
+  async getUsage(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    const now = new Date();
+    const [documents, collections, storage, files, members, activeApiKeys] = await Promise.all([
+      this.prisma.dataDocument.count({ where: { projectId } }),
+      this.prisma.dataDocument.groupBy({ by: ['collection'], where: { projectId } }),
+      this.prisma.storageObject.aggregate({ where: { projectId }, _sum: { size: true } }),
+      this.prisma.storageObject.count({ where: { projectId } }),
+      this.prisma.projectMember.count({ where: { projectId } }),
+      this.prisma.apiKey.count({ where: { projectId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
+    ]);
+    return {
+      projectId,
+      measuredAt: now.toISOString(),
+      database: { documents, collections: collections.length },
+      storage: { files, bytes: storage._sum.size ?? 0 },
+      collaboration: { members },
+      apiKeys: { active: activeApiKeys },
+    };
+  }
+
   async listAuditLogs(actorId: string, projectId: string) {
     await this.requireManager(actorId, projectId);
     return this.prisma.projectAuditLog.findMany({ where: { projectId }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, actorId: true, action: true, targetType: true, targetId: true, metadata: true, createdAt: true } });
