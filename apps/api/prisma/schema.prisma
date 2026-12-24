@@ -27,6 +27,14 @@ enum SubscriptionStatus {
   EXPIRED
 }
 
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
+
 model Project {
   id          String   @id @default(cuid())
   name        String
@@ -201,6 +209,31 @@ model Subscription {
   endedAt                DateTime?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
+  invoices               BillingInvoice[]
 
   @@index([status, currentPeriodEnd])
+}
+
+model BillingInvoice {
+  id                    String        @id @default(cuid())
+  subscriptionId        String
+  subscription          Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  provider              String
+  providerInvoiceId     String        @unique
+  invoiceNumber         String?
+  status                InvoiceStatus
+  currency              String
+  amountDue              Int
+  amountPaid             Int           @default(0)
+  hostedInvoiceUrl       String?
+  periodStart            DateTime?
+  periodEnd              DateTime?
+  dueAt                  DateTime?
+  paidAt                 DateTime?
+  issuedAt               DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@index([subscriptionId, issuedAt])
+  @@index([status, dueAt])
 }
