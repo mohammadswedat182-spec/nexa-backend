@@ -67,7 +67,7 @@ Realtime updates are delivered over Server-Sent Events (SSE). Connect with a val
 - `GET /api/v1/projects/:projectId/realtime/health` — check the realtime transport.
 - `GET /api/v1/projects/:projectId/realtime/events` — open an SSE stream. Send the access token as an `Authorization: Bearer <token>` header (for example, with fetch streaming; native browser EventSource cannot set custom headers).
 
-The stream emits `database.change` events when documents in the project are created, updated, or deleted. Events include project ID, collection, operation, document ID, and the resulting document for create/update. This first implementation uses in-process delivery: it works within one API instance and is not yet a multi-instance Redis pub/sub service. Reconnect and re-fetch data after disconnects; events are not persisted.
+The stream emits `database.change` events when documents in the project are created, updated, or deleted. Events include project ID, collection, operation, document ID, and the resulting document for create/update. When `REDIS_URL` is configured, API instances distribute events through Redis Pub/Sub; without it, events remain local to one API process. Reconnect and re-fetch data after disconnects; events are not persisted.
 
 ## Native SDKs
 
