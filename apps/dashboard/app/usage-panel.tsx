@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
 type Usage = {
   projectId: string;
@@ -11,6 +11,8 @@ type Usage = {
   apiKeys: { active: number };
 };
 
+type Member = { email: string; role: string };
+
 function formatBytes(bytes: number) {
   if (bytes < 1024) return bytes + ' بايت';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' كيلوبايت';
@@ -18,29 +20,76 @@ function formatBytes(bytes: number) {
   return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' جيجابايت';
 }
 
-export default function UsagePanel({ projectId }: { projectId: string }) {
+export default function UsagePanel({ projectId, userEmail }: { projectId: string; userEmail: string }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [canEditLimits, setCanEditLimits] = useState(false);
+  const [maxDocuments, setMaxDocuments] = useState('');
+  const [maxStorageBytes, setMaxStorageBytes] = useState('');
+  const [maxStorageFiles, setMaxStorageFiles] = useState('');
+
+  async function loadUsage() {
+    const response = await fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || 'تعذر تحميل إحصائيات الاستخدام');
+    setUsage(data as Usage);
+  }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', {
-      credentials: 'same-origin',
-    }).then(async response => {
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || 'تعذر تحميل إحصائيات الاستخدام');
-      return data as Usage;
-    }).then(data => { if (active) setUsage(data); })
-      .catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل الإحصائيات'); })
+    Promise.all([
+      fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' }),
+      fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/members', { credentials: 'same-origin' }),
+    ]).then(async ([usageResponse, membersResponse]) => {
+      const usageData = await usageResponse.json().catch(() => ({}));
+      if (!usageResponse.ok) throw new Error(usageData.message || 'تعذر تحميل إحصائيات الاستخدام');
+      const members = await membersResponse.json().catch(() => []);
+      if (!membersResponse.ok) throw new Error(members.message || 'تعذر تحميل أعضاء المشروع');
+      if (!active) return;
+      setUsage(usageData as Usage);
+      setCanEditLimits(Array.isArray(members) && members.some((member: Member) => member.email?.toLowerCase() === userEmail.toLowerCase() && member.role === 'OWNER'));
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل الإحصائيات'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [projectId]);
+  }, [projectId, userEmail]);
+
+  async function saveLimits(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const body = {
+        maxDocuments: Number(maxDocuments),
+        maxStorageBytes: Number(maxStorageBytes),
+        maxStorageFiles: Number(maxStorageFiles),
+      };
+      if (!Number.isSafeInteger(body.maxDocuments) || body.maxDocuments < 1 ||
+          !Number.isSafeInteger(body.maxStorageBytes) || body.maxStorageBytes < 1 ||
+          !Number.isSafeInteger(body.maxStorageFiles) || body.maxStorageFiles < 1) {
+        throw new Error('أدخل حدوداً صحيحة أكبر من صفر.');
+      }
+      const response = await fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/limits', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'تعذر حفظ حدود الاستخدام');
+      await loadUsage();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ حدود الاستخدام');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (loading) return <div className="empty-state">جارٍ تحميل إحصائيات الاستخدام…</div>;
-  if (error) return <div className="empty-state">{error}</div>;
+  if (error && !usage) return <div className="empty-state">{error}</div>;
   if (!usage) return null;
 
   const metrics = [
@@ -50,16 +99,27 @@ export default function UsagePanel({ projectId }: { projectId: string }) {
     { label: 'مفاتيح API النشطة', value: usage.apiKeys.active.toLocaleString('ar'), detail: 'المفاتيح غير الملغاة وغير المنتهية' },
   ];
 
-  return <section className="service-grid" aria-label="إحصائيات استخدام المشروع">
-    {metrics.map(metric => <article className="service-card" key={metric.label}>
-      <p className="muted">{metric.label}</p><h3>{metric.value}</h3><p>{metric.detail}</p>
-      {metric.limit !== undefined && <>
-        <p className="muted">الحد: {metric.label === 'مساحة التخزين' ? formatBytes(metric.limit) : metric.limit.toLocaleString('ar')}</p>
-        <div role="progressbar" aria-label={'استهلاك ' + metric.label} aria-valuemin={0} aria-valuemax={metric.limit} aria-valuenow={metric.used} style={{ height: 8, background: 'var(--border, #e5e7eb)', borderRadius: 8, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: Math.min(100, metric.limit > 0 ? metric.used / metric.limit * 100 : 0) + '%', background: '#16a34a' }} />
-        </div>
-      </>}
-    </article>)}
+  return <div>
+    <section className="service-grid" aria-label="إحصائيات استخدام المشروع">
+      {metrics.map(metric => <article className="service-card" key={metric.label}>
+        <p className="muted">{metric.label}</p><h3>{metric.value}</h3><p>{metric.detail}</p>
+        {metric.limit !== undefined && <>
+          <p className="muted">الحد: {metric.label === 'مساحة التخزين' ? formatBytes(metric.limit) : metric.limit.toLocaleString('ar')}</p>
+          <div role="progressbar" aria-label={'استهلاك ' + metric.label} aria-valuemin={0} aria-valuemax={metric.limit} aria-valuenow={metric.used} style={{ height: 8, background: 'var(--border, #e5e7eb)', borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: Math.min(100, metric.limit > 0 ? metric.used / metric.limit * 100 : 0) + '%', background: '#16a34a' }} />
+          </div>
+        </>}
+      </article>)}
+    </section>
+    {canEditLimits && <form className="keys-panel" onSubmit={saveLimits} style={{ marginTop: 16 }}>
+      <h3>إعداد حدود المشروع</h3>
+      <p className="muted">تغيير الحدود متاح لمالك المشروع. خفض الحد إلى أقل من الاستهلاك الحالي يمنع عمليات الكتابة الجديدة حتى ينخفض الاستهلاك.</p>
+      <label>الحد الأقصى للمستندات<input type="number" min="1" max="1000000" required value={maxDocuments || String(usage.database.limit)} onChange={event => setMaxDocuments(event.target.value)} /></label>
+      <label>حد التخزين بالبايت<input type="number" min="1" max="2147483647" required value={maxStorageBytes || String(usage.storage.maxBytes)} onChange={event => setMaxStorageBytes(event.target.value)} /></label>
+      <label>الحد الأقصى لعدد الملفات<input type="number" min="1" max="100000" required value={maxStorageFiles || String(usage.storage.maxFiles)} onChange={event => setMaxStorageFiles(event.target.value)} /></label>
+      <button disabled={saving}>{saving ? 'جارٍ الحفظ…' : 'حفظ حدود الاستخدام'}</button>
+    </form>}
+    {error && <p className="error">{error}</p>}
     <p className="muted">آخر قياس: {new Date(usage.measuredAt).toLocaleString('ar')}</p>
-  </section>;
+  </div>;
 }
