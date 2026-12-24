@@ -26,6 +26,7 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [canEditLimits, setCanEditLimits] = useState(false);
+  const [canViewUsage, setCanViewUsage] = useState(false);
   const [maxDocuments, setMaxDocuments] = useState('');
   const [maxStorageBytes, setMaxStorageBytes] = useState('');
   const [maxStorageFiles, setMaxStorageFiles] = useState('');
@@ -44,18 +45,21 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
     setMaxDocuments('');
     setMaxStorageBytes('');
     setMaxStorageFiles('');
-    Promise.all([
-      fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' }),
-      fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/members', { credentials: 'same-origin' }),
-    ]).then(async ([usageResponse, membersResponse]) => {
-      const usageData = await usageResponse.json().catch(() => ({}));
-      if (!usageResponse.ok) throw new Error(usageData.message || 'تعذر تحميل إحصائيات الاستخدام');
-      const members = await membersResponse.json().catch(() => []);
-      if (!membersResponse.ok) throw new Error(members.message || 'تعذر تحميل أعضاء المشروع');
-      if (!active) return;
-      setUsage(usageData as Usage);
-      setCanEditLimits(Array.isArray(members) && members.some((member: Member) => member.email?.toLowerCase() === userEmail.toLowerCase() && member.role === 'OWNER'));
-    }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل الإحصائيات'); })
+    fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/members', { credentials: 'same-origin' })
+      .then(async response => {
+        const members = await response.json().catch(() => []);
+        if (!response.ok) throw new Error(members.message || 'تعذر تحميل أعضاء المشروع');
+        const current = Array.isArray(members) ? members.find((member: Member) => member.email?.toLowerCase() === userEmail.toLowerCase()) : null;
+        if (!active) return;
+        const manager = current?.role === 'OWNER' || current?.role === 'ADMIN';
+        setCanViewUsage(manager);
+        setCanEditLimits(current?.role === 'OWNER');
+        if (!manager) return;
+        const usageResponse = await fetch('/api/backend/projects/' + encodeURIComponent(projectId) + '/usage', { credentials: 'same-origin' });
+        const usageData = await usageResponse.json().catch(() => ({}));
+        if (!usageResponse.ok) throw new Error(usageData.message || 'تعذر تحميل إحصائيات الاستخدام');
+        if (active) setUsage(usageData as Usage);
+      }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر تحميل الإحصائيات'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [projectId, userEmail]);
@@ -93,6 +97,7 @@ export default function UsagePanel({ projectId, userEmail }: { projectId: string
 
   if (loading) return <div className="empty-state">جارٍ تحميل إحصائيات الاستخدام…</div>;
   if (error && !usage) return <div className="empty-state">{error}</div>;
+  if (!canViewUsage) return <div className="empty-state">إحصائيات الاستخدام متاحة لمالك المشروع والمسؤولين فقط.</div>;
   if (!usage) return null;
 
   const metrics = [
