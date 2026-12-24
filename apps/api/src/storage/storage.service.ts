@@ -46,7 +46,8 @@ export class StorageService {
     }
     const filename = basename(file.originalname.replace(/\\/g, '/')).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 255);
     if (!filename) throw new BadRequestException('Invalid file name');
-    // Multipart Content-Type is client-controlled; serve uploads as opaque binary data.\n    const contentType = 'application/octet-stream';
+    // Multipart Content-Type is client-controlled; serve uploads as opaque binary data.
+    const contentType = 'application/octet-stream';
     const objectKey = `${projectId}/${randomUUID()}`;
 
     await this.ensureBucket();
