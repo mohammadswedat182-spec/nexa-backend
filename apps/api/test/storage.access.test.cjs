@@ -21,6 +21,7 @@ test('upload ignores client-provided MIME type and stores opaque binary content 
   const prisma = {
     project: { findFirst: async () => ({ id: 'project-1' }) },
     storageObject: { create: async (args) => { created.push(args); return args.data; } },
+    $executeRaw: async () => 1,
   };
   const service = new StorageService(prisma);
   service.client = {
@@ -37,4 +38,24 @@ test('upload ignores client-provided MIME type and stores opaque binary content 
   });
   assert.equal(created[0].data.contentType, 'application/octet-stream');
   assert.equal(result.contentType, 'application/octet-stream');
+});
+
+test('storage quota rejects uploads before writing the object', async () => {
+  let putCalled = false;
+  const prisma = {
+    project: { findFirst: async () => ({ id: 'project-1' }) },
+    $executeRaw: async () => 0,
+  };
+  const service = new StorageService(prisma);
+  service.client = {
+    bucketExists: async () => true,
+    putObject: async () => { putCalled = true; },
+  };
+  await assert.rejects(
+    () => service.upload('member-1', 'project-1', {
+      originalname: 'file.bin', mimetype: 'application/octet-stream', size: 3, buffer: Buffer.from('abc'),
+    }),
+    /Project storage quota has been reached/,
+  );
+  assert.equal(putCalled, false);
 });
