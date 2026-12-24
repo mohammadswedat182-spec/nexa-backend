@@ -16,6 +16,8 @@ jobs:
         run: npm install
       - name: Build SDK
         run: npm run build:sdk
+      - name: Test SDK
+        run: npm run test --workspace @nexa/sdk
       - name: Build API
         run: npm run build:api
       - name: Build dashboard
