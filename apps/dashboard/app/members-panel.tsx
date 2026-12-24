@@ -57,9 +57,9 @@ export default function MembersPanel({ projectId, userEmail }: { projectId: stri
   async function invitationAction(invitation: Invitation, action: 'resend' | 'revoke') {
     setSaving(true); setError(''); setNotice('');
     try {
-      const base = \`projects/\${encodeURIComponent(projectId)}/invitations/\${encodeURIComponent(invitation.id)}\`;
+      const base = 'projects/' + encodeURIComponent(projectId) + '/invitations/' + encodeURIComponent(invitation.id);
       if (action === 'resend') {
-        await request(\`\${base}/resend\`, { method: 'POST' });
+        await request(base + '/resend', { method: 'POST' });
         setNotice('تم إرسال دعوة جديدة، وأُبطلت الدعوة السابقة.');
       } else {
         await request(base, { method: 'DELETE' });
