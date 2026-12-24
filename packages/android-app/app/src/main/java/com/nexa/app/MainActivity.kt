@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         val input = EditText(this).apply {
             hint = hintText
             setText(initial)
-            singleLine = true
+            setSingleLine(true)
         }
         page.addView(input)
         return input
