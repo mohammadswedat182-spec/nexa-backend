@@ -48,11 +48,13 @@ Project management routes require the signed-in user's access token. The dashboa
 - `GET /api/v1/projects/:id/members` — list the owner and project members.
 - `POST /api/v1/projects/:id/members` — add/update a registered account by email; body: `{ "email": "person@example.com", "role": "ADMIN" }` (role defaults to `MEMBER`).
 - `DELETE /api/v1/projects/:id/members/:userId` — remove a member.
+- `POST /api/v1/projects/:id/invitations` — send a project invitation by email; body: `{ "email": "person@example.com", "role": "MEMBER" }`.
+- `POST /api/v1/projects/invitations/accept` — accept a single-use invitation while signed in with the invited, verified email.
 - `GET /api/v1/projects/:id/keys`
 - `POST /api/v1/projects/:id/keys`
 - `DELETE /api/v1/projects/:id/keys/:keyId`
 
-The project owner has full control. Owners and admins can add members; only the owner can remove an admin. Members and admins can use their user access token for project-scoped database, storage, and realtime routes. Membership currently targets an already-registered Nexa account by email (no email invitation delivery yet). Project settings and API-key management remain owner-only.
+The project owner has full control. Owners and admins can add members; only the owner can remove an admin. Members and admins can use their user access token for project-scoped database, storage, and realtime routes. Email invitations are single-use, expire after 7 days, and are stored as SHA-256 token hashes. A recipient must sign in with the same verified email address to accept. Sending requires the configured Resend credentials; no delivery is attempted until they are configured. Project settings and API-key management remain owner-only.
 
 Project API key secrets are returned only once; only their SHA-256 hashes are stored. Signed-in users can issue, list, and revoke keys for projects they own from the dashboard. Copy a newly issued secret immediately and store it in a secure environment variable; it cannot be recovered from the dashboard. Never put platform administration secrets in browser code.
 
@@ -115,7 +117,7 @@ The API applies a shared Redis-backed rate limit of 100 requests per minute per 
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Redis-backed shared rate limiting with a bounded local fallback and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Invitations by email and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Redis-backed shared rate limiting with a bounded local fallback and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Production deployment hardening remains outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
