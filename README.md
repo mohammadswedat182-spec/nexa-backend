@@ -31,8 +31,10 @@ API health: `http://localhost:3001/api/v1/health`.
 - `POST /api/v1/auth/refresh` — rotate refresh token.
 - `POST /api/v1/auth/logout` — revoke refresh session.
 - `GET /api/v1/auth/me` — current account; requires an access token.
+- `GET /api/v1/auth/sessions` — list the signed-in account's sessions (safe metadata only).
+- `DELETE /api/v1/auth/sessions/:sessionId` — revoke one active session owned by the signed-in account.
 
-Access tokens last 15 minutes. Refresh tokens last 30 days and are stored as SHA-256 hashes; each refresh rotates the token. Passwords are hashed with bcrypt.
+Access tokens last 15 minutes. Refresh tokens last 30 days and are stored as SHA-256 hashes; each refresh rotates the token. Passwords are hashed with bcrypt. Revoking a session prevents further refreshes immediately; an already-issued access token can remain valid until its short expiry.
 
 ## Project control-plane API
 
@@ -108,7 +110,7 @@ The API applies a baseline in-memory rate limit of 100 requests per minute per c
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account. Email verification, password reset, rate limiting, per-project membership/roles, and API-key authentication for data-plane requests are not implemented yet. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification, password reset, per-project membership/roles, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
