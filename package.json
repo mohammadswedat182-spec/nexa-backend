@@ -1,0 +1,14 @@
+{
+  "name": "nexa-backend",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/api", "apps/dashboard"],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace @nexa/api",
+    "build:api": "npm run build --workspace @nexa/api",
+    "dev:dashboard": "npm run dev --workspace @nexa/dashboard",
+    "build:dashboard": "npm run build --workspace @nexa/dashboard",
+    "build": "npm run build:api && npm run build:dashboard"
+  },
+  "engines": {"node": ">=22"}
+}
