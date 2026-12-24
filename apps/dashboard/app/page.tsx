@@ -53,6 +53,11 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    const requestedMode = new URLSearchParams(window.location.search).get('mode');
+    if (requestedMode === 'register' || requestedMode === 'login') setMode(requestedMode);
+  }, []);
+
+  useEffect(() => {
     api('auth/me').then(async (account) => { setUser(account); await loadProjects(); }).catch(() => setUser(null));
   }, [loadProjects]);
 
@@ -152,7 +157,7 @@ export default function HomePage() {
     </form>
     {verificationPending && <button type="button" className="text-button" disabled={busy} onClick={resendVerification}>إعادة إرسال رسالة التأكيد</button>}
     {mode === 'login' && <a className="text-button" href="/forgot-password">نسيت كلمة المرور؟</a>}
-    <button className="text-button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setError(''); setNotice(''); }}>
+    <button className="text-button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); window.history.replaceState({}, '', mode === 'register' ? '/?mode=login' : '/?mode=register'); setError(''); setNotice(''); }}>
       {mode === 'register' ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حساباً'}
     </button>
     <p className="auth-foot">لا تشارك كلمة مرورك مع أي شخص.</p>
