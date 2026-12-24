@@ -24,6 +24,7 @@ export default function HomePage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [canManageKeys, setCanManageKeys] = useState(false);
   const [issuedKey, setIssuedKey] = useState<IssuedKey | null>(null);
   const [keyName, setKeyName] = useState('Default key');
   const [email, setEmail] = useState('');
@@ -52,8 +53,19 @@ export default function HomePage() {
   }, [loadProjects]);
 
   useEffect(() => {
-    if (user && selectedProjectId) loadKeys(selectedProjectId).catch(err => setError(err instanceof Error ? err.message : 'تعذر تحميل المفاتيح'));
-    else setKeys([]);
+    let active = true;
+    setCanManageKeys(false);
+    setKeys([]);
+    if (user && selectedProjectId) {
+      api(`projects/${encodeURIComponent(selectedProjectId)}/members`).then((members: { email: string; role: string }[]) => {
+        if (!active) return;
+        const own = members.find(member => member.email.toLowerCase() === user.email.toLowerCase());
+        const owner = own?.role === 'OWNER';
+        setCanManageKeys(owner);
+        if (owner) loadKeys(selectedProjectId).catch(err => setError(err instanceof Error ? err.message : 'تعذر تحميل المفاتيح'));
+      }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'تعذر التحقق من صلاحيات المشروع'); });
+    }
+    return () => { active = false; };
   }, [user, selectedProjectId, loadKeys]);
 
   async function submitAuth(event: FormEvent) {
@@ -143,7 +155,7 @@ export default function HomePage() {
         {projects.length === 0 && <div className="empty-state">لا توجد مشاريع بعد. أنشئ مشروعك الأول من الأعلى.</div>}</div>
 
       <div className="section-heading" id="api-keys"><div><p className="eyebrow">الأمان والاتصال</p><h2>مفاتيح API</h2></div><span className="muted">{keys.length} مفتاح</span></div>
-      {selectedProjectId ? <section className="keys-panel">
+      {selectedProjectId && canManageKeys ? <section className="keys-panel">
         <div className="keys-panel-head"><div><h3>{projects.find(p => p.id === selectedProjectId)?.name ?? 'المشروع المحدد'}</h3><p>أنشئ مفاتيح وصول لهذا المشروع وألغِ المفاتيح غير المستخدمة.</p></div>
           <span className="tag">مشروع محدد</span></div>
         <form className="create-project key-create" onSubmit={createKey}><input aria-label="اسم المفتاح" placeholder="اسم المفتاح، مثلاً Android production" maxLength={80} value={keyName} onChange={e => setKeyName(e.target.value)} /><button disabled={keyBusy}>{keyBusy ? 'جارٍ التنفيذ…' : 'إصدار مفتاح'}</button></form>
@@ -151,7 +163,7 @@ export default function HomePage() {
         <div className="key-list">{keys.map(key => <article className="key-row" key={key.id}><div><strong>{key.name}</strong><p><code>{key.prefix}••••••••</code> · أُنشئ {new Date(key.createdAt).toLocaleDateString('ar')}</p></div>
           {key.revokedAt ? <span className="revoked">ملغى</span> : <button className="revoke-button" disabled={keyBusy} onClick={() => revokeKey(key.id)}>إلغاء المفتاح</button>}</article>)}
           {keys.length === 0 && <div className="empty-state">لا توجد مفاتيح لهذا المشروع بعد.</div>}</div>
-      </section> : <div className="empty-state">أنشئ مشروعاً أو اختر مشروعاً لعرض مفاتيح API الخاصة به.</div>}
+      </section> : <div className="empty-state">{selectedProjectId ? 'إدارة مفاتيح API متاحة لمالك المشروع فقط.' : 'أنشئ مشروعاً أو اختر مشروعاً لعرض مفاتيح API الخاصة به.'}</div>}
       {error && <p className="error">{error}</p>}{notice && <p className="success">{notice}</p>}
       {selectedProjectId ? <><div className="section-heading"><div><p className="eyebrow">الفريق</p><h2>إدارة أعضاء المشروع</h2></div></div><MembersPanel projectId={selectedProjectId} userEmail={user.email} /><div className="section-heading"><div><p className="eyebrow">قاعدة البيانات</p><h2>إدارة البيانات</h2></div></div><DatabasePanel projectId={selectedProjectId} /><div className="section-heading"><div><p className="eyebrow">الملفات والوسائط</p><h2>Storage</h2></div></div><StoragePanel projectId={selectedProjectId} /></> : null}
       <div className="section-heading"><div><p className="eyebrow">خدمات المنصة</p><h2>قيد التطوير</h2></div></div>
