@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CreateProjectDto, UpdateProjectDto } from './dto';
+import { CreateProjectDto, UpdateProjectDto, UpdateProjectLimitsDto } from './dto';
 import { AcceptInvitationDto, CreateInvitationDto } from './dto/invitation.dto';
 import { ProjectsService } from './projects.service';
 
@@ -75,6 +75,11 @@ export class ProjectsController {
   @Post('invitations/accept')
   acceptInvitation(@Req() req: AuthenticatedRequest, @Body() body: AcceptInvitationDto) {
     return this.projects.acceptInvitation(req.user.id, body.token);
+  }
+
+  @Patch(':id/limits')
+  updateLimits(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: UpdateProjectLimitsDto) {
+    return this.projects.updateLimits(req.user.id, id, body);
   }
 
   @Get(':id/usage')
