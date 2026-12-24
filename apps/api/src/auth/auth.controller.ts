@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RefreshDto, RegisterDto } from './auth.dto';
+import { EmailDto, LoginDto, RefreshDto, RegisterDto, ResetPasswordDto, VerifyEmailDto } from './auth.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 @Controller('auth')
@@ -11,6 +11,26 @@ export class AuthController {
   @Post('register')
   register(@Body() body: RegisterDto) {
     return this.auth.register(body.email, body.password);
+  }
+
+  @Post('verify-email')
+  verifyEmail(@Body() body: VerifyEmailDto) {
+    return this.auth.verifyEmail(body.token);
+  }
+
+  @Post('resend-verification')
+  resendVerification(@Body() body: EmailDto) {
+    return this.auth.requestEmailVerification(body.email);
+  }
+
+  @Post('forgot-password')
+  forgotPassword(@Body() body: EmailDto) {
+    return this.auth.requestPasswordReset(body.email);
+  }
+
+  @Post('reset-password')
+  resetPassword(@Body() body: ResetPasswordDto) {
+    return this.auth.resetPassword(body.token, body.newPassword);
   }
 
   @Post('login')
