@@ -2,7 +2,11 @@
   "name": "nexa-backend",
   "version": "0.2.0",
   "private": true,
-  "workspaces": ["apps/api", "apps/dashboard"],
+  "workspaces": [
+    "apps/api",
+    "apps/dashboard",
+    "packages/sdk"
+  ],
   "scripts": {
     "dev:api": "npm run start:dev --workspace @nexa/api",
     "build:api": "npm run build --workspace @nexa/api",
@@ -10,7 +14,10 @@
     "build:dashboard": "npm run build --workspace @nexa/dashboard",
     "db:generate": "npm run db:generate --workspace @nexa/api",
     "db:migrate": "npm run db:migrate --workspace @nexa/api",
-    "build": "npm run build:api && npm run build:dashboard"
+    "build": "npm run build:sdk && npm run build:api && npm run build:dashboard",
+    "build:sdk": "npm run build --workspace @nexa/sdk"
   },
-  "engines": {"node": ">=22"}
+  "engines": {
+    "node": ">=22"
+  }
 }
