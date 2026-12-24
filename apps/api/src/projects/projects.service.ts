@@ -7,17 +7,18 @@ import { CreateProjectDto, UpdateProjectDto } from './dto';
 export class ProjectsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list() {
+  list(ownerId: string) {
     return this.prisma.project.findMany({
+      where: { ownerId },
       orderBy: { createdAt: 'desc' },
       select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
     });
   }
 
-  async create(input: CreateProjectDto) {
+  async create(ownerId: string, input: CreateProjectDto) {
     try {
       return await this.prisma.project.create({
-        data: input,
+        data: { ...input, ownerId },
         select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
       });
     } catch (error) {
@@ -26,17 +27,17 @@ export class ProjectsService {
     }
   }
 
-  async get(id: string) {
-    const project = await this.prisma.project.findUnique({
-      where: { id },
+  async get(ownerId: string, id: string) {
+    const project = await this.prisma.project.findFirst({
+      where: { id, ownerId },
       select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
     });
     if (!project) throw new NotFoundException('Project not found');
     return project;
   }
 
-  async update(id: string, input: UpdateProjectDto) {
-    await this.get(id);
+  async update(ownerId: string, id: string, input: UpdateProjectDto) {
+    await this.get(ownerId, id);
     return this.prisma.project.update({
       where: { id },
       data: input,
@@ -44,14 +45,14 @@ export class ProjectsService {
     });
   }
 
-  async remove(id: string) {
-    await this.get(id);
+  async remove(ownerId: string, id: string) {
+    await this.get(ownerId, id);
     await this.prisma.project.delete({ where: { id } });
     return { deleted: true };
   }
 
-  async createApiKey(projectId: string, name: string) {
-    await this.get(projectId);
+  async createApiKey(ownerId: string, projectId: string, name: string) {
+    await this.get(ownerId, projectId);
     const secret = `nexa_${randomBytes(32).toString('base64url')}`;
     const secretHash = createHash('sha256').update(secret).digest('hex');
     const key = await this.prisma.apiKey.create({
@@ -61,8 +62,8 @@ export class ProjectsService {
     return { ...key, secret, warning: 'Copy this secret now. It cannot be retrieved again.' };
   }
 
-  async listApiKeys(projectId: string) {
-    await this.get(projectId);
+  async listApiKeys(ownerId: string, projectId: string) {
+    await this.get(ownerId, projectId);
     return this.prisma.apiKey.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
@@ -70,7 +71,8 @@ export class ProjectsService {
     });
   }
 
-  async revokeApiKey(projectId: string, keyId: string) {
+  async revokeApiKey(ownerId: string, projectId: string, keyId: string) {
+    await this.get(ownerId, projectId);
     const key = await this.prisma.apiKey.findFirst({ where: { id: keyId, projectId } });
     if (!key) throw new NotFoundException('API key not found');
     await this.prisma.apiKey.update({ where: { id: keyId }, data: { revokedAt: new Date() } });
