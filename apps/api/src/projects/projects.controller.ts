@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } fro
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateProjectDto, UpdateProjectDto } from './dto';
+import { AcceptInvitationDto, CreateInvitationDto } from './dto/invitation.dto';
 import { ProjectsService } from './projects.service';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
@@ -49,6 +50,16 @@ export class ProjectsController {
   @Delete(':id/members/:userId')
   removeMember(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Param('userId') userId: string) {
     return this.projects.removeMember(req.user.id, id, userId);
+  }
+
+  @Post(':id/invitations')
+  createInvitation(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: CreateInvitationDto) {
+    return this.projects.createInvitation(req.user.id, id, body.email, body.role ?? 'MEMBER');
+  }
+
+  @Post('invitations/accept')
+  acceptInvitation(@Req() req: AuthenticatedRequest, @Body() body: AcceptInvitationDto) {
+    return this.projects.acceptInvitation(req.user.id, body.token);
   }
 
   @Get(':id/keys')
