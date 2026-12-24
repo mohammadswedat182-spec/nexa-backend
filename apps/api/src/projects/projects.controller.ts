@@ -77,6 +77,16 @@ export class ProjectsController {
     return this.projects.acceptInvitation(req.user.id, body.token);
   }
 
+  @Get('plans/catalog')
+  getPlanCatalog() {
+    return this.projects.getPlanCatalog();
+  }
+
+  @Get(':id/plan')
+  getProjectPlan(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.getProjectPlan(req.user.id, id);
+  }
+
   @Patch(':id/limits')
   updateLimits(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: UpdateProjectLimitsDto) {
     return this.projects.updateLimits(req.user.id, id, body);
