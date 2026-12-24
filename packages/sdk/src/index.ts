@@ -15,6 +15,13 @@ export type AuthSession = AuthTokens & {
   user: { id: string; email: string; createdAt?: string };
 };
 
+export type AuthSessionInfo = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+};
+
 export type Project = {
   id: string;
   name: string;
@@ -90,6 +97,9 @@ export class NexaClient {
       return result;
     },
     me: () => this.request<{ id: string; email: string }>('/auth/me'),
+    sessions: () => this.request<AuthSessionInfo[]>('/auth/sessions'),
+    revokeSession: (sessionId: string) =>
+      this.request<{ revoked: boolean }>(`/auth/sessions/${this.segment(sessionId)}`, { method: 'DELETE' }),
   };
 
   readonly projects = {
