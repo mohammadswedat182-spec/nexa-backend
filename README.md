@@ -27,14 +27,14 @@ API health: `http://localhost:3001/api/v1/health`.
 ## Authentication API
 
 - `POST /api/v1/auth/register` — create account and session.
-- `POST /api/v1/auth/login` — sign in.
+- `POST /api/v1/auth/login` — sign in (requires a verified email).\n- `POST /api/v1/auth/verify-email` — verify an email using the emailed token.\n- `POST /api/v1/auth/resend-verification` — resend verification (generic response).\n- `POST /api/v1/auth/forgot-password` — request a password reset (generic response).\n- `POST /api/v1/auth/reset-password` — set a new password using the emailed token.
 - `POST /api/v1/auth/refresh` — rotate refresh token.
 - `POST /api/v1/auth/logout` — revoke refresh session.
 - `GET /api/v1/auth/me` — current account; requires an access token.
 - `GET /api/v1/auth/sessions` — list the signed-in account's sessions (safe metadata only).
 - `DELETE /api/v1/auth/sessions/:sessionId` — revoke one active session owned by the signed-in account.
 
-Access tokens last 15 minutes. Refresh tokens last 30 days and are stored as SHA-256 hashes; each refresh rotates the token. Passwords are hashed with bcrypt. Revoking a session prevents further refreshes immediately; an already-issued access token can remain valid until its short expiry.
+Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `APP_BASE_URL` to enable email delivery through Resend. Verification links expire after 24 hours; password reset links expire after 1 hour. Tokens are random, stored only as SHA-256 hashes, single-use, and previous outstanding tokens for the same purpose are invalidated when a new one is issued. Password reset revokes all active refresh sessions. The dashboard includes verification, forgot-password, and reset-password pages. Existing accounts are marked verified by the migration to avoid locking out current users.\n\nAccess tokens last 15 minutes. Refresh tokens last 30 days and are stored as SHA-256 hashes; each refresh rotates the token. Passwords are hashed with bcrypt. Revoking a session prevents further refreshes immediately; an already-issued access token can remain valid until its short expiry.
 
 ## Project control-plane API
 
@@ -115,7 +115,7 @@ The API applies a baseline in-memory rate limit of 100 requests per minute per c
 
 ## Security status
 
-This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification, password reset, invitations by email, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
+This is an early development release. Public account registration is enabled. Projects are scoped to their owner account, and project data/storage/realtime routes accept either a valid user access token or a project-scoped API key. Baseline process-local rate limiting and account session revocation are implemented. Email verification and password reset flows are implemented using Resend; email provider/domain configuration and live delivery must be tested in the deployment environment. Invitations by email, shared distributed rate limiting, and production deployment hardening remain outstanding. Deploy only in a controlled development environment until those controls are added.
 
 ## License
 
