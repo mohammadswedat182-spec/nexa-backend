@@ -102,6 +102,10 @@ const docs = await nexa.database.list(projectId, 'profiles');
 
 The SDK provides auth, projects, database documents, storage uploads/downloads, and an authenticated SSE async event stream. Store tokens securely in the host application; the SDK does not persist credentials automatically. For browser applications, prefer a server-side session or secure HttpOnly cookies rather than localStorage. Do not expose project secrets or administrative credentials in client bundles.
 
+## API request limits
+
+The API applies a baseline in-memory rate limit of 100 requests per minute per client IP. This protects authentication and data routes from basic request bursts. The limiter is process-local; production deployments with multiple API instances should configure a shared Redis-backed throttling store and tune limits behind the trusted reverse proxy.
+
 ## Security status
 
 This is an early development release. Public account registration is enabled. Projects are scoped to their owner account. Email verification, password reset, rate limiting, per-project membership/roles, and API-key authentication for data-plane requests are not implemented yet. Deploy only in a controlled development environment until those controls are added.
