@@ -15,6 +15,18 @@ export type AuthSession = AuthTokens & {
   user: { id: string; email: string; createdAt?: string };
 };
 
+export type RegistrationResult = {
+  verificationRequired: boolean;
+  message: string;
+};
+
+export type AuthActionResult = {
+  accepted?: boolean;
+  verified?: boolean;
+  passwordReset?: boolean;
+  message: string;
+};
+
 export type AuthSessionInfo = {
   id: string;
   createdAt: string;
@@ -76,11 +88,16 @@ export class NexaClient {
   private accessToken: string | undefined;
 
   readonly auth = {
-    register: async (input: { email: string; password: string }) => {
-      const session = await this.request<AuthSession>('/auth/register', { method: 'POST', body: JSON.stringify(input) });
-      this.setAccessToken(session.accessToken);
-      return session;
-    },
+    register: (input: { email: string; password: string }) =>
+      this.request<RegistrationResult>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+    verifyEmail: (token: string) =>
+      this.request<AuthActionResult>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+    resendVerification: (email: string) =>
+      this.request<AuthActionResult>('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
+    requestPasswordReset: (email: string) =>
+      this.request<AuthActionResult>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+    resetPassword: (token: string, newPassword: string) =>
+      this.request<AuthActionResult>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) }),
     login: async (input: { email: string; password: string }) => {
       const session = await this.request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) });
       this.setAccessToken(session.accessToken);
