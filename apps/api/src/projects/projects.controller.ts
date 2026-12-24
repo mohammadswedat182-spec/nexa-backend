@@ -36,6 +36,21 @@ export class ProjectsController {
     return this.projects.remove(req.user.id, id);
   }
 
+  @Get(':id/members')
+  listMembers(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.projects.listMembers(req.user.id, id);
+  }
+
+  @Post(':id/members')
+  addMember(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: { email: string; role?: 'ADMIN' | 'MEMBER' }) {
+    return this.projects.addMember(req.user.id, id, body.email, body.role === 'ADMIN' ? 'ADMIN' : 'MEMBER');
+  }
+
+  @Delete(':id/members/:userId')
+  removeMember(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Param('userId') userId: string) {
+    return this.projects.removeMember(req.user.id, id, userId);
+  }
+
   @Get(':id/keys')
   listKeys(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.projects.listApiKeys(req.user.id, id);
