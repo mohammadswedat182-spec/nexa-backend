@@ -115,7 +115,9 @@ export class NexaClient {
       return this.request<StorageFile>(`/projects/${this.segment(projectId)}/storage`, { method: 'POST', body: form });
     },
     download: async (projectId: string, fileId: string, signal?: AbortSignal) => {
-      const response = await this.raw(`/projects/${this.segment(projectId)}/storage/${this.segment(fileId)}/download`, { signal });
+      const requestOptions: RequestOptions = {};
+      if (signal) requestOptions.signal = signal;
+      const response = await this.raw(`/projects/${this.segment(projectId)}/storage/${this.segment(fileId)}/download`, requestOptions);
       if (!response.ok) throw await this.toError(response);
       return response.blob();
     },
@@ -139,10 +141,9 @@ export class NexaClient {
   }
 
   async *subscribe<T = unknown>(projectId: string, options: { signal?: AbortSignal } = {}): AsyncGenerator<DatabaseChange<T>> {
-    const response = await this.raw(`/projects/${this.segment(projectId)}/realtime/events`, {
-      headers: { Accept: 'text/event-stream' },
-      signal: options.signal,
-    });
+    const requestOptions: RequestOptions = { headers: { Accept: 'text/event-stream' } };
+    if (options.signal) requestOptions.signal = options.signal;
+    const response = await this.raw(`/projects/${this.segment(projectId)}/realtime/events`, requestOptions);
     if (!response.ok) throw await this.toError(response);
     if (!response.body) throw new NexaError('Realtime response has no readable body', response.status);
     const reader = response.body.getReader();
