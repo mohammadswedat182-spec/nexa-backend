@@ -50,11 +50,12 @@ Project management routes require the signed-in user's access token. The dashboa
 - `DELETE /api/v1/projects/:id/members/:userId` — remove a member.
 - `POST /api/v1/projects/:id/invitations` — send a project invitation by email; body: `{ "email": "person@example.com", "role": "MEMBER" }`.
 - `POST /api/v1/projects/invitations/accept` — accept a single-use invitation while signed in with the invited, verified email.
+- `GET /api/v1/projects/:id/audit-logs` — latest 100 administrative events (owner/admin only).
 - `GET /api/v1/projects/:id/keys`
 - `POST /api/v1/projects/:id/keys`
 - `DELETE /api/v1/projects/:id/keys/:keyId`
 
-The project owner has full control. Owners and admins can add members; only the owner can remove an admin. Members and admins can use their user access token for project-scoped database, storage, and realtime routes. Email invitations are single-use, expire after 7 days, and are stored as SHA-256 token hashes. A recipient must sign in with the same verified email address to accept. Sending requires the configured Resend credentials; no delivery is attempted until they are configured. Project settings and API-key management remain owner-only.
+The project owner has full control. Owners and admins can add members; only the owner can remove an admin. Members and admins can use their user access token for project-scoped database, storage, and realtime routes. Email invitations are single-use, expire after 7 days, and are stored as SHA-256 token hashes. A recipient must sign in with the same verified email address to accept. Sending requires the configured Resend credentials; no delivery is attempted until they are configured. Project settings and API-key management remain owner-only. The project audit log records project creation/updates, API-key creation/revocation, member changes, and invitation sent/accepted events. It is visible to owners and admins and never stores API key secrets or invitation tokens.
 
 Project API key secrets are returned only once; only their SHA-256 hashes are stored. Signed-in users can issue, list, and revoke keys for projects they own from the dashboard. Copy a newly issued secret immediately and store it in a secure environment variable; it cannot be recovered from the dashboard. Never put platform administration secrets in browser code.
 
