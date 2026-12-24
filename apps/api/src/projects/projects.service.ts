@@ -17,10 +17,9 @@ export class ProjectsService {
 
   async create(ownerId: string, input: CreateProjectDto) {
     try {
-      return await this.prisma.project.create({
-        data: { ...input, ownerId },
-        select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
-      });
+      const project = await this.prisma.project.create({ data: { ...input, ownerId }, select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true } });
+      await this.recordAudit(project.id, ownerId, 'project.created', 'project', project.id, { slug: project.slug });
+      return project;
     } catch (error) {
       if (this.isUniqueError(error)) throw new ConflictException('A project with this slug already exists');
       throw error;
@@ -38,11 +37,9 @@ export class ProjectsService {
 
   async update(ownerId: string, id: string, input: UpdateProjectDto) {
     await this.requireOwner(ownerId, id);
-    return this.prisma.project.update({
-      where: { id },
-      data: input,
-      select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true },
-    });
+    const project = await this.prisma.project.update({ where: { id }, data: input, select: { id: true, name: true, slug: true, description: true, createdAt: true, updatedAt: true } });
+    await this.recordAudit(id, ownerId, 'project.updated', 'project', id, { changedFields: Object.keys(input).join(',') });
+    return project;
   }
 
   async remove(ownerId: string, id: string) {
@@ -59,6 +56,7 @@ export class ProjectsService {
       data: { projectId, name, prefix: secret.slice(0, 12), secretHash },
       select: { id: true, name: true, prefix: true, createdAt: true },
     });
+    await this.recordAudit(projectId, ownerId, 'api_key.created', 'api_key', key.id, { name: key.name, prefix: key.prefix });
     return { ...key, secret, warning: 'Copy this secret now. It cannot be retrieved again.' };
   }
 
@@ -76,6 +74,7 @@ export class ProjectsService {
     const key = await this.prisma.apiKey.findFirst({ where: { id: keyId, projectId } });
     if (!key) throw new NotFoundException('API key not found');
     await this.prisma.apiKey.update({ where: { id: keyId }, data: { revokedAt: new Date() } });
+    await this.recordAudit(projectId, ownerId, 'api_key.revoked', 'api_key', keyId, { name: key.name, prefix: key.prefix });
     return { revoked: true };
   }
 
@@ -111,6 +110,7 @@ export class ProjectsService {
       update: { role },
       select: { id: true, role: true, createdAt: true, user: { select: { id: true, email: true } } },
     });
+    await this.recordAudit(projectId, actorId, 'member.added', 'member', user.id, { role: member.role });
     return { ...member.user, membershipId: member.id, role: member.role, createdAt: member.createdAt };
   }
 
@@ -123,6 +123,7 @@ export class ProjectsService {
     if (!target) throw new NotFoundException('Project member not found');
     if (target.role === 'ADMIN' && actor.role !== 'OWNER') throw new ConflictException('Only the project owner can remove an admin');
     await this.prisma.projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
+    await this.recordAudit(projectId, actorId, 'member.removed', 'member', userId, { role: target.role });
     return { removed: true };
   }
 
@@ -173,6 +174,7 @@ export class ProjectsService {
       await this.prisma.projectInvitation.updateMany({ where: { id: invitation.id, acceptedAt: null }, data: { revokedAt: new Date() } });
       throw error;
     }
+    await this.recordAudit(projectId, actorId, 'invitation.sent', 'invitation', invitation.id, { role: invitation.role });
     return { ...invitation, sent: true };
   }
 
@@ -199,7 +201,17 @@ export class ProjectsService {
         update: { role: invitation.role },
       });
     });
+    await this.recordAudit(invitation.projectId, userId, 'invitation.accepted', 'invitation', invitation.id, { role: invitation.role });
     return { accepted: true, projectId: invitation.projectId, role: invitation.role };
+  }
+
+  async listAuditLogs(actorId: string, projectId: string) {
+    await this.requireManager(actorId, projectId);
+    return this.prisma.projectAuditLog.findMany({ where: { projectId }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, actorId: true, action: true, targetType: true, targetId: true, metadata: true, createdAt: true } });
+  }
+
+  private recordAudit(projectId: string, actorId: string, action: string, targetType: string, targetId: string | null, metadata?: Record<string, string | number | boolean | null>) {
+    return this.prisma.projectAuditLog.create({ data: { projectId, actorId, action, targetType, targetId, ...(metadata ? { metadata } : {}) } });
   }
 
   private escapeHtml(value: string) {
