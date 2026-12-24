@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateProjectDto, UpdateProjectDto } from './dto';
+import { CreateProjectDto, UpdateProjectDto, UpdateProjectLimitsDto } from './dto';
 
 @Injectable()
 export class ProjectsService {
@@ -242,23 +242,40 @@ export class ProjectsService {
 
   async getUsage(actorId: string, projectId: string) {
     await this.requireManager(actorId, projectId);
-    const now = new Date();
-    const [documents, collections, storage, files, members, activeApiKeys] = await Promise.all([
-      this.prisma.dataDocument.count({ where: { projectId } }),
+    const [project, collections, members, activeApiKeys] = await Promise.all([
+      this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: {
+          documentCount: true, maxDocuments: true,
+          storageBytes: true, maxStorageBytes: true,
+          storageFileCount: true, maxStorageFiles: true,
+        },
+      }),
       this.prisma.dataDocument.groupBy({ by: ['collection'], where: { projectId } }),
-      this.prisma.storageObject.aggregate({ where: { projectId }, _sum: { size: true } }),
-      this.prisma.storageObject.count({ where: { projectId } }),
       this.prisma.projectMember.count({ where: { projectId } }),
-      this.prisma.apiKey.count({ where: { projectId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
+      this.prisma.apiKey.count({ where: { projectId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } }),
     ]);
+    if (!project) throw new NotFoundException('Project not found');
     return {
       projectId,
-      measuredAt: now.toISOString(),
-      database: { documents, collections: collections.length },
-      storage: { files, bytes: storage._sum.size ?? 0 },
+      measuredAt: new Date().toISOString(),
+      database: { documents: project.documentCount, collections: collections.length, limit: project.maxDocuments },
+      storage: { files: project.storageFileCount, bytes: project.storageBytes, maxFiles: project.maxStorageFiles, maxBytes: project.maxStorageBytes },
       collaboration: { members },
       apiKeys: { active: activeApiKeys },
     };
+  }
+
+  async updateLimits(actorId: string, projectId: string, input: UpdateProjectLimitsDto) {
+    await this.requireOwner(actorId, projectId);
+    if (Object.keys(input).length === 0) throw new ConflictException('Provide at least one project limit');
+    const updated = await this.prisma.project.update({
+      where: { id: projectId },
+      data: input,
+      select: { id: true, maxDocuments: true, maxStorageBytes: true, maxStorageFiles: true },
+    });
+    await this.recordAudit(projectId, actorId, 'project.limits_updated', 'project', projectId, input);
+    return updated;
   }
 
   async listAuditLogs(actorId: string, projectId: string) {
