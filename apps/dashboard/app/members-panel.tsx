@@ -29,11 +29,15 @@ export default function MembersPanel({ projectId, userEmail }: { projectId: stri
     if (!projectId) { setMembers([]); setInvitations([]); return; }
     setLoading(true); setError('');
     try {
-      const [result, pending] = await Promise.all([
-        request(`projects/${encodeURIComponent(projectId)}/members`) as Promise<Member[]>,
-        request(`projects/${encodeURIComponent(projectId)}/invitations`) as Promise<Invitation[]>,
-      ]);
-      setMembers(result); setInvitations(pending);
+      const result: Member[] = await request(`projects/${encodeURIComponent(projectId)}/members`);
+      setMembers(result);
+      const current = result.find(member => member.email.toLowerCase() === userEmail.toLowerCase());
+      if (current?.role === 'OWNER' || current?.role === 'ADMIN') {
+        const pending: Invitation[] = await request(`projects/${encodeURIComponent(projectId)}/invitations`);
+        setInvitations(pending);
+      } else {
+        setInvitations([]);
+      }
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تحميل أعضاء المشروع'); }
     finally { setLoading(false); }
   }, [projectId]);
