@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : Activity() {
+    private lateinit var page: LinearLayout
     private lateinit var apiUrl: EditText
     private lateinit var email: EditText
     private lateinit var password: EditText
@@ -22,7 +23,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val page = LinearLayout(this).apply {
+        page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 48, 40, 32)
         }
@@ -59,12 +60,8 @@ class MainActivity : Activity() {
             setText(initial)
             singleLine = true
         }
-        (input.parent as? ViewGroup)?.removeView(input)
-        val root = findViewById<ScrollView>(android.R.id.content)
-        return input.also { /* Added by caller below. */ }.also {
-            // Fields are attached to the page from the content container.
-            (root?.getChildAt(0) as? LinearLayout)?.addView(it)
-        }
+        page.addView(input)
+        return input
     }
 
     private fun signIn() {
