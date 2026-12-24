@@ -49,6 +49,17 @@ Project management routes require the signed-in user's access token. The dashboa
 
 Project API key secrets are returned only once; only their SHA-256 hashes are stored. Signed-in users can issue, list, and revoke keys for projects they own from the dashboard. Copy a newly issued secret immediately and store it in a secure environment variable; it cannot be recovered from the dashboard. Never put platform administration secrets in browser code.
 
+## Project Storage API
+
+Storage uses the MinIO service configured by `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_BUCKET`. Files are stored under opaque, project-scoped object keys; the API never exposes MinIO credentials or permanent object URLs. All routes require the owning user's access token.
+
+- `GET /api/v1/projects/:projectId/storage` — list file metadata.
+- `POST /api/v1/projects/:projectId/storage` — upload one multipart field named `file` (maximum 10 MB).
+- `GET /api/v1/projects/:projectId/storage/:fileId/download` — download a file as an attachment.
+- `DELETE /api/v1/projects/:projectId/storage/:fileId` — delete a file.
+
+Apply the new Prisma migration before using Storage. The dashboard proxy supports multipart uploads and streams downloads without exposing access tokens to browser JavaScript.
+
 ## Security status
 
 This is an early development release. Public account registration is enabled. Projects are scoped to their owner account. Email verification, password reset, rate limiting, per-project membership/roles, and API-key authentication for data-plane requests are not implemented yet. Deploy only in a controlled development environment until those controls are added.
