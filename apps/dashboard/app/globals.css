@@ -55,3 +55,14 @@ button:disabled{opacity:.6;cursor:wait}.text-button{border:0;background:transpar
 .storage-upload .muted{font-size:10px}.storage-list{display:grid;gap:8px}.storage-row{border:1px solid var(--line);border-radius:9px;padding:12px}
 .storage-file-info{min-width:0;flex:1}.storage-file-info strong{font-size:12px;overflow-wrap:anywhere}.storage-file-info p{font-size:10px;color:var(--muted);margin:5px 0 0}
 @media(max-width:700px){.storage-upload{align-items:stretch;flex-direction:column}.storage-upload button{width:100%}.storage-row{align-items:flex-start;flex-direction:column}}
+
+
+.members-panel{border:1px solid var(--line);background:var(--panel);border-radius:13px;padding:20px;margin-bottom:28px}
+.members-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
+.members-head h3{font-size:16px;margin:0 0 7px}.members-head .muted{font-size:11px;margin:0}
+.member-add{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}
+.member-add input,.member-add select{min-width:180px;flex:1;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#0c1425;color:var(--text)}
+.member-add button{border:0;border-radius:8px;padding:10px 15px;background:#7888f3;color:#0b1020;font-weight:750;cursor:pointer}
+.member-list{display:grid;gap:8px}.member-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:13px 2px}
+.member-row strong{font-size:12px}.member-row p{font-size:10px;color:var(--muted);margin:5px 0 0}
+@media(max-width:700px){.members-panel{padding:13px}.members-head{flex-direction:column}.member-add{flex-direction:column}.member-add button{width:100%}.member-row{align-items:flex-start}}
